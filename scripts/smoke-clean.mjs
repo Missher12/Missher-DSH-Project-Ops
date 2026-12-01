@@ -3,7 +3,6 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, existsSync
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { lockedHostDependencies } from './host-dependencies.mjs'
 import { archiveIdentity, installedPathFor, isPackageName } from './selected-host.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -55,17 +54,18 @@ try {
   if (existsSync(installedPathFor(join(portable, 'node_modules'), packageName))) throw new Error(`portable package ${packageName} survived uninstall`)
 
   const harness = init('harness')
-  const dependencies = lockedHostDependencies(root)
   console.log('clean-install: installing pinned Harness runtime without developer node_modules links')
-  // Keep the same exact pins in the temporary manifest: passing every Host
-  // package through npm.cmd exceeds Windows' command-line length limit.
-  // Only this isolated test environment is written, never the product manifest.
-  const pinned = Object.fromEntries(dependencies.map(spec => {
-    const at = spec.lastIndexOf('@')
-    return [spec.slice(0, at), spec.slice(at + 1)]
-  }))
-  writeFileSync(join(harness, 'package.json'), JSON.stringify({ private: true, type: 'module', dependencies: pinned }))
-  run(npm, ['install', '--save-exact', '--legacy-peer-deps', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund'], harness)
+  // Install the committed graph into a clean directory, including transitive pins.
+  for (const file of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
+    cpSync(join(root, file), join(harness, file))
+  }
+  const install = ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts', '--config.node-linker=hoisted']
+  const pnpmEntry = process.env.npm_execpath
+  if (pnpmEntry && /[/\\]pnpm\.[cm]?js$/u.test(pnpmEntry)) {
+    run(process.execPath, [pnpmEntry, ...install], harness)
+  } else {
+    run('pnpm', install, harness)
+  }
   process.stdout.write(run(process.execPath, [join(root, 'scripts/smoke.mjs')], root, { ...process.env, PROJECT_OPS_HOST_ROOT: harness }))
   assertPackageName(packageName)
   console.log(`clean-runtime: PASS ${process.platform}/${process.arch}, Node ${process.version}; ${packageName} installs and removes in isolation`)
