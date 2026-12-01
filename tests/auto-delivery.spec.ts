@@ -13,7 +13,8 @@ import * as ProjectOps from '../src/index.ts'
 type Delivery = { turn: number; callId: string; files: { path: string }[] }
 
 async function setup() {
-  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'project-ops-final-')))
+  // Windows' short temp path can differ from the path the host's present tool records.
+  const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), 'project-ops-final-')))
   const ctx = new Context()
   await ctx.plugin(SessionProjections)
   const sessions = await ctx.plugin(SessionStore)
