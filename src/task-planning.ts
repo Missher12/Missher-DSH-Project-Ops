@@ -1,3 +1,4 @@
+import { rust } from './rust-core.ts'
 import { createHash } from 'node:crypto'
 import type { DiscoveryDiagnostic, ProjectTask, TaskPurpose } from './contracts.ts'
 
@@ -145,16 +146,35 @@ export function createTaskPlan(
 ): TaskPlan {
   if (!(goal in GOAL_PURPOSES)) throw new Error('goal must be verify, build, or all')
   const changedFiles = normalizeChangedFiles(changedFileInput)
-  const workspaces = affectedWorkspaces(tasks, changedFiles)
-  const workspaceSet = new Set(workspaces)
-  const purposes = GOAL_PURPOSES[goal]
-  const initial = tasks.filter(task => task.runnable && task.automatic !== false && purposes.has(task.purpose)
-    && (task.workspace === '.' || workspaceSet.has(task.workspace)))
+  // Preserve ICU collation and v1 digests across OSes. Only graph metadata is sent.
+  const ordered = [...tasks].sort(taskOrder)
+  const selection = rust<{ workspaces: string[]; order: number[]; cycle: boolean; manual: boolean } | null>('plan', {
+    files: changedFiles, goal,
+    tasks: ordered.map(t => ({
+      id: t.id, workspace: t.workspace, purpose: t.purpose, runnable: t.runnable, automatic: t.automatic !== false,
+      dependencies: t.dependsOn, workspaces: t.workspaceDependencies ?? [],
+    })),
+  })
   const diagnostics: DiscoveryDiagnostic[] = [...discoveryDiagnostics]
-  const planned = topologicalOrder(dependencyClosure(initial, tasks), diagnostics)
-  if (planned.some(task => task.dependsOn.some(id => tasks.find(candidate => candidate.id === id)?.automatic === false))) {
-    diagnostics.push({ source: 'all', code: 'manual-task-dependency', message: 'An automatic task depends on a task requiring explicit execution.' })
+  let planned: ProjectTask[]
+  let workspaces: string[]
+  if (selection) {
+    workspaces = selection.workspaces.sort((a, b) => a.localeCompare(b, 'en'))
+    planned = selection.order.map(i => ordered[i]!)
+    if (selection.cycle) diagnostics.push({ source: 'all', code: 'task-dependency-cycle', message: 'Affected tasks contain a dependency cycle; cyclic tasks use stable order.' })
+    if (selection.manual) diagnostics.push({ source: 'all', code: 'manual-task-dependency', message: 'An automatic task depends on a task requiring explicit execution.' })
+  } else {
+    workspaces = affectedWorkspaces(tasks, changedFiles)
+    const workspaceSet = new Set(workspaces)
+    const purposes = GOAL_PURPOSES[goal]
+    const initial = tasks.filter(task => task.runnable && task.automatic !== false && purposes.has(task.purpose)
+      && (task.workspace === '.' || workspaceSet.has(task.workspace)))
+    planned = topologicalOrder(dependencyClosure(initial, tasks), diagnostics)
+    if (planned.some(task => task.dependsOn.some(id => tasks.find(candidate => candidate.id === id)?.automatic === false))) {
+      diagnostics.push({ source: 'all', code: 'manual-task-dependency', message: 'An automatic task depends on a task requiring explicit execution.' })
+    }
   }
+  const plannedIds = new Set(planned.map(task => task.id))
   const changedFilesDigest = digest(changedFiles)
   const planProjection = {
     planVersion: 1,
@@ -165,7 +185,7 @@ export function createTaskPlan(
     tasks: planned.map(task => ({
       id: task.id,
       manifestDigest: task.manifestDigest,
-      dependsOn: task.dependsOn.filter(id => planned.some(candidate => candidate.id === id)),
+      dependsOn: task.dependsOn.filter(id => plannedIds.has(id)),
     })),
   }
   return {

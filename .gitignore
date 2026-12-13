@@ -7,3 +7,4 @@ coverage/
 /.artifacts/
 dist/
 .artifacts/
+/rust/target/

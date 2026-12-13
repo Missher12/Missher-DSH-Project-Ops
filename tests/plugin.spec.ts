@@ -80,6 +80,38 @@ afterEach(() => {
 })
 
 describe('Project Ops Cordis plugin', () => {
+  test('document tools repair mismatched reviews without publishing, then accept a numbered retry', async () => {
+    const cwd = workspace()
+    const { ctx, fiber } = await setup(cwd)
+    const owner = agent(cwd)
+    registerAgent(ctx, owner)
+    const write = (args: unknown, id: string) => call(ctx, owner, 'missher_project_ops_document_write', args, id)
+    const data = { title: '导出', requirements: ['生成表格'], design: { format: 'csv' }, steps: ['导出'], acceptance: ['下载', '预览'] }
+    try {
+      const created = await write({ action: 'begin', slug: 'Export_CSV', data }, 'begin')
+      expect(created.isError).toBe(false)
+      const { taskId } = (created as { value: { taskId: string } }).value
+      expect(taskId).toContain('-export-csv-')
+      const updated = await write({ action: 'update', taskId, expectedRevision: 1, data: { progress: ['已导出'] } }, 'update')
+      expect(updated).toMatchObject({ isError: false, value: { revision: 2, criteria: [
+        { criterionIndex: 1, criterion: '下载' }, { criterionIndex: 2, criterion: '预览' },
+      ] } })
+      const finish = { action: 'finish', taskId, expectedRevision: 2 }
+      const report = { implementation: '已导出', artifacts: ['C:\\报表\\年度 明细.csv'], git: '未提交', release: '未发布', installation: '未安装', limitations: [], rollback: '移除导出文件' }
+      const first = { criterionIndex: 1, status: 'reported-pass', evidence: '下载成功' }
+      const missing = await write({ ...finish, data: { ...report, checks: [first] } }, 'missing')
+      expect(missing).toMatchObject({ isError: false, value: { status: 'needs_checks', recorded: false, taskId, expectedRevision: 2 } })
+      const read = () => call(ctx, owner, 'missher_project_ops_document_read', { taskId }, 'read')
+      expect(await read()).toMatchObject({ value: { status: 'active', revision: 2, readyMarkdown: null, plan: { title: '导出', progress: '已导出' } } })
+      const second = { criterionIndex: 2, status: 'unverified', evidence: '未打开' }
+      const fixed = await write({ ...finish, data: { ...report, checks: [first, second] } }, 'fixed')
+      expect(fixed).toMatchObject({ isError: false, value: { recorded: true, revision: 3, readyValid: true } })
+      expect(await read()).toMatchObject({ value: { readyMarkdown: expect.stringContaining('C:\\报表\\年度 明细.csv') } })
+      const stale = await write({ ...finish, expectedRevision: 1, data: { checks: [] } }, 'stale')
+      expect(stale.isError).toBe(true)
+    } finally { await fiber.dispose() }
+  })
+
   test.each(['success', 'failure'] as const)('forwards nested contexts and only a successful turn conclusion: %s', async outcome => {
     const cwd = workspace()
     const { ctx, fiber } = await setup(cwd)
@@ -600,6 +632,28 @@ describe('Project Ops Cordis plugin', () => {
     expect(collected.isError).toBe(true)
     expect(collected.content[0]).toMatchObject({ type: 'text', text: expect.stringContaining('background collection is unavailable') })
     expect(collected.content[0]).toMatchObject({ type: 'text', text: expect.stringContaining('dsh-jobs') })
+  })
+
+  test('uses the scoped registry for task discovery and capability search without schemas()', async () => {
+    const cwd = workspace()
+    const { ctx } = await setup(cwd)
+    const owner = agent(cwd, 'scoped-registry')
+    registerAgent(ctx, owner)
+    const seen: unknown[] = []
+    Object.defineProperties(ctx.tools, {
+      schemas: { value: undefined, configurable: true },
+      getAll: { value: (scope: Agent) => {
+        seen.push(scope)
+        return [ctx.tools.get('missher_project_ops_task_plan', scope)!]
+      }, configurable: true },
+    })
+    const listed = await call(ctx, owner, 'missher_project_ops_task_list', {})
+    expect(listed.isError).toBe(false)
+    const searched = await call(ctx, owner, 'missher_project_ops_capability_search', { query: 'missher_project_ops_task_plan' })
+    expect(searched.isError).toBe(false)
+    expect(JSON.stringify(searched)).toContain('missher_project_ops_task_plan')
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen.every(scope => scope === owner)).toBe(true)
   })
 
   test('reports a reduced tool registry precisely instead of failing with a TypeError', async () => {

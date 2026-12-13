@@ -38,11 +38,11 @@ const PLATFORM_STUBS = new Map([
 
 export const REQUIRED_ENTRIES = [
   'LICENSE', 'README.md', 'README.zh.md', 'README.i18n.yaml', 'package.json', 'cordis.patch.yml',
-  'docs/AGENT_USAGE.md', 'docs/CORDIS_INTEGRATION.md', 'docs/OFFICIAL_COMPAT.md',
+  'docs/AGENT_USAGE.md', 'docs/RUST_LICENSES.md', 'docs/CORDIS_INTEGRATION.md', 'docs/OFFICIAL_COMPAT.md',
   'docs/PLUGIN_DETAIL.md', 'docs/PLUGIN_DETAIL.zh.md', 'locale/en.json', 'locale/zh.json', 'locale/zh-CN.json',
-  'lib/browser/client.js', 'lib/client/index.js', 'lib/client/index.d.ts', 'lib/index.js', 'lib/index.d.ts', 'lib/cordis.js', 'lib/cordis.d.ts',
+  'lib/project-ops.wasm', 'lib/browser/client.js', 'lib/client/index.js', 'lib/client/index.d.ts', 'lib/index.js', 'lib/index.d.ts', 'lib/cordis.js', 'lib/cordis.d.ts',
 ].map(name => `package/${name}`)
-export const ALLOWED_ENTRY = /^package\/(?:lib\/(?:(?:client|browser)\/)?[A-Za-z0-9_.-]+\.(?:js|d\.ts)|docs\/(?:AGENT_USAGE|CORDIS_INTEGRATION|OFFICIAL_COMPAT|TASK_DOCUMENTS|COMPATIBILITY|PLUGIN_DETAIL(?:\.zh)?)\.md|docs\/images\/[A-Za-z0-9_.-]+\.(?:png|jpg|webp|md)|locale\/[A-Za-z0-9_.-]+\.json|README(?:\.zh\.md|\.md|\.i18n\.yaml)|LICENSE|cordis\.patch\.yml|package\.json)$/u
+export const ALLOWED_ENTRY = /^package\/(?:lib\/project-ops\.wasm|lib\/(?:(?:client|browser)\/)?[A-Za-z0-9_.-]+\.(?:js|d\.ts)|docs\/(?:AGENT_USAGE|CORDIS_INTEGRATION|OFFICIAL_COMPAT|TASK_DOCUMENTS|COMPATIBILITY|RUST_LICENSES|PLUGIN_DETAIL(?:\.zh)?)\.md|docs\/images\/[A-Za-z0-9_.-]+\.(?:png|jpg|webp|md)|locale\/[A-Za-z0-9_.-]+\.json|README(?:\.zh\.md|\.md|\.i18n\.yaml)|LICENSE|cordis\.patch\.yml|package\.json)$/u
 
 /**
  * Host peer ranges Project Ops is verified against: one branch per release line,
@@ -50,7 +50,7 @@ export const ALLOWED_ENTRY = /^package\/(?:lib\/(?:(?:client|browser)\/)?[A-Za-z
  * [major, minor, patch] tuple also carries a prerelease. Evidence and the
  * inclusion matrix live in scripts/check-peer-ranges.mjs.
  */
-export const DSH_PEER_RANGE = '>=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2'
+export const DSH_PEER_RANGE = '>=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1'
 
 /** Cordis range covering the 4.0.4 and 4.0.5 release lines. */
 export const CORDIS_PEER_RANGE = '^4.0.4 || ^4.0.5-alpha.1'
@@ -109,7 +109,14 @@ export function inspectArchive(archive, expectedSha256) {
   const entries = tar(['-tzf', archive]).trim().split(/\r?\n/u)
   assertArchiveEntries(entries)
   assert(tar(['-tvzf', archive]).trim().split(/\r?\n/u).every(line => line.startsWith('-')), 'archive must contain regular files only')
-  const files = new Map(entries.map(entry => [entry, tar(['-xOf', archive, entry])]))
+  const wasm = 'package/lib/project-ops.wasm'
+  const bytesCore = execFileSync('tar', ['-xOf', archive, wasm])
+  const module = new WebAssembly.Module(bytesCore)
+  assert.equal(WebAssembly.Module.imports(module).length, 0)
+  assert.equal(new WebAssembly.Instance(module).exports.ops_abi(), 1)
+  const files = new Map(entries.map(entry => [entry, entry === wasm ? bytesCore : tar(['-xOf', archive, entry])]))
+  const digest = createHash('sha256').update(bytesCore).digest('hex')
+  assert([...files].some(([name, text]) => name.endsWith('.js') && text.includes(digest)), 'Rust core digest missing from runtime')
   const manifest = JSON.parse(files.get('package/package.json'))
   assertPackageManifest(manifest)
   assert.equal(manifest.exports['./client'].default, './lib/browser/client.js')

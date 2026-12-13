@@ -1,9 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { FileSystem } from '@deepseek-ai/dsh-fs'
+import type { FileSystem, FsTarget } from '@deepseek-ai/dsh-fs'
 import type { JobId, JobView } from '@deepseek-ai/dsh-jobs'
 import type { ContentBlock, ToolCallId, ToolSchema } from '@deepseek-ai/dsh-llm'
-import type { ToolExecutionInput, ToolExecutionResult, ToolRunContext } from '@deepseek-ai/dsh-tools'
+import type { ToolDefinition, ToolExecutionInput, ToolExecutionResult, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { ProjectTask } from './contracts.ts'
 import type { ProjectOpsHost, RunArgs, CollectArgs, ExecutionResult } from './project-ops.ts'
@@ -25,7 +25,23 @@ const brandToolCallId = (value: string): ToolCallId => value as ToolCallId
 
 const LOCKFILES = ['pnpm-lock.yaml', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'bun.lock', 'bun.lockb']
 
-type NestedToolInput = ToolExecutionInput & { toolSet?: unknown }
+// The alpha registry takes single calls, rc.5 has schemas + a pipeline,
+// and 0.3 exposes scoped definitions and requires a pipeline source.
+interface RegistrySurface {
+  schemas?(agent?: Agent): readonly ToolSchema[]
+  getAll?(agent?: Agent): readonly ToolDefinition[]
+}
+
+function toolSchemas(tools: RegistrySurface, agent?: Agent): readonly ToolSchema[] {
+  if (typeof tools.schemas === 'function') return tools.schemas(agent)
+  if (typeof tools.getAll === 'function') return tools.getAll(agent).map(({ name, description, parameters }) =>
+    ({ name, description, parameters }))
+  throw new Error('The tool registry has neither schemas nor getAll')
+}
+
+type Step = { declares(tool: ToolDefinition): boolean }
+type NestedToolInput = Omit<ToolExecutionInput, 'parent'> & { parent: unknown; toolSet?: unknown }
+type PipelineSource = { get(name: string, agent?: Agent, step?: Step): ToolDefinition | undefined }
 type ToolSettlement = { kind: 'post-result' | 'final-result'; result: ToolExecutionResult }
 interface NestedToolPipeline {
   prepare(input: NestedToolInput): Promise<{ exec: ToolRunContext } & ({ kind: 'dispatch' } | ToolSettlement)>
@@ -41,6 +57,9 @@ async function executeNestedTool(
   name: string,
   args: Record<string, JsonValue>,
 ): Promise<ToolExecutionResult> {
+  const tools = ctx.tools
+  const registry: RegistrySurface = tools
+  const scoped = typeof registry.schemas !== 'function' && typeof registry.getAll === 'function'
   const input: NestedToolInput = {
     callId,
     rootCallId: parent.rootCallId,
@@ -48,18 +67,28 @@ async function executeNestedTool(
     arguments: args,
     ...(parent.agent === undefined ? {} : { agent: parent.agent }),
     ...('toolSet' in parent && parent.toolSet !== undefined ? { toolSet: parent.toolSet } : {}),
-    parent: parent.token,
+    ...('toolStep' in parent && parent.toolStep !== undefined ? { toolStep: parent.toolStep } : {}),
+    parent: scoped ? { token: parent.token, host: 'host' in parent ? parent.host : undefined } : parent.token,
     signal: parent.signal,
   }
-  const tools = ctx.tools
-  // The newer registry's execute() accepts batches of root calls. Its public
-  // pipeline keeps the parent token and step admission on a nested call.
-  if (typeof (tools as { selectExecutor?: unknown }).selectExecutor !== 'function') return tools.execute(input)
+  if (!scoped && typeof (registry as { selectExecutor?: unknown }).selectExecutor !== 'function') {
+    // Only the single-call alpha runtime reaches this branch. Its signature
+    // is absent from both batch-only SDK declarations.
+    const legacy = tools as unknown as { execute(input: NestedToolInput): Promise<ToolExecutionResult> }
+    return legacy.execute(input)
+  }
   const pipelinePath = '@deepseek-ai/dsh-tools/pipeline'
   const { ToolExecutionPipeline } = await import(pipelinePath) as {
-    ToolExecutionPipeline: new (context: Context) => NestedToolPipeline
+    ToolExecutionPipeline: new (context: Context, source?: PipelineSource) => NestedToolPipeline
   }
-  const pipeline = new ToolExecutionPipeline(ctx)
+  // Resolve again at dispatch. A replaced or hidden tool cannot use an earlier step's permission.
+  const source: PipelineSource = {
+    get(toolName, agent, step) {
+      const definition = tools.get(toolName, agent)
+      return definition && (!step || step.declares(definition)) ? definition : undefined
+    },
+  }
+  const pipeline = new ToolExecutionPipeline(ctx, scoped ? source : undefined)
   const prepared = await pipeline.prepare(input)
   const outcome = prepared.kind === 'dispatch' ? await pipeline.dispatch(prepared.exec) : prepared
   return pipeline.complete(prepared.exec, outcome)
@@ -157,7 +186,7 @@ function jobsOf(ctx: Context): Context['jobs'] | undefined {
 
 /** Method names Project Ops actually calls on each native service. */
 const FS_METHODS = ['lstat', 'resolve', 'contains', 'readBytes', 'listDir', 'processPath', 'stat'] as const
-const TOOLS_METHODS = ['schemas', 'get', 'execute', 'register'] as const
+const TOOLS_METHODS = ['get', 'execute', 'register'] as const
 const JOBS_METHODS = ['get', 'read', 'wait'] as const
 
 /** Which of `members` a live service does not expose as callable functions. */
@@ -186,7 +215,9 @@ function surfaceFor(ctx: Context, owner: Agent | undefined): HostSurface {
   // own signature is known to be callable, so a reduced Host produces an
   // accurate capability report instead of a TypeError on the way to it.
   const fsMissing = missingMethods(ctx.get('fs'), FS_METHODS)
-  const toolsMissing = missingMethods(ctx.get('tools'), TOOLS_METHODS)
+  const registry = ctx.get('tools') as RegistrySurface | undefined
+  const toolsMissing = missingMethods(registry, TOOLS_METHODS)
+  if (typeof registry?.schemas !== 'function' && typeof registry?.getAll !== 'function') toolsMissing.push('schemas or getAll')
   const jobsMissing = missingMethods(ctx.get('jobs'), JOBS_METHODS)
   const registryUsable = toolsMissing.length === 0
   const shell = registryUsable ? executorFor(ctx, owner) : undefined
@@ -239,7 +270,7 @@ function surfaceNotes(surface: HostSurface): string[] {
 }
 
 function schemaFor(ctx: Context, owner: Agent | undefined, name: string): ToolSchema | undefined {
-  return ctx.tools.schemas(owner).find(schema => schema.name === name)
+  return toolSchemas(ctx.tools, owner).find(schema => schema.name === name)
 }
 
 function parameterProperties(schema: ToolSchema | undefined): Record<string, unknown> {
@@ -420,11 +451,14 @@ async function collectTask(ctx: Context, task: ProjectTask, args: CollectArgs, e
 }
 
 class HarnessSourceReader implements SourceReader {
-  constructor(private readonly fs: FileSystem, private readonly cwd: string) {}
+  constructor(
+    private readonly fs: FileSystem,
+    private readonly cwd: string,
+    private readonly root: FsTarget,
+  ) {}
   private async target(path: string, signal: AbortSignal) {
-    const root = await this.fs.resolve('.', { cwd: this.cwd, signal })
     const target = await this.fs.resolve(path, { cwd: this.cwd, signal })
-    if (!this.fs.contains(root, target)) throw new Error('source escaped project root')
+    if (!this.fs.contains(this.root, target)) throw new Error('source escaped project root')
     if ((await this.fs.lstat(path, { cwd: this.cwd }, signal))?.type === 'symlink') throw new Error('source symlink unsupported')
     return target
   }
@@ -432,7 +466,7 @@ class HarnessSourceReader implements SourceReader {
     const rows = await this.fs.listDir(await this.target(path, signal), signal)
     return Promise.all(rows.map(async row => {
       const info = await this.fs.lstat(path === '.' ? row.name : `${path}/${row.name}`, { cwd: this.cwd }, signal)
-      return { name: row.name, type: info?.type === 'file' ? 'file' as const : info?.type === 'directory' ? 'directory' as const : 'unsupported' as const }
+      return { name: row.name, ...(info?.size === undefined ? {} : { size: info.size }), type: info?.type === 'file' ? 'file' as const : info?.type === 'directory' ? 'directory' as const : 'unsupported' as const }
     }))
   }
   async read(path: string, maxBytes: number, signal: AbortSignal) {
@@ -456,7 +490,7 @@ export function createHarnessHost(ctx: Context, config: HarnessConfig = {}): Pro
       const root = await ctx.fs.resolve('.', { cwd, signal: call.signal })
       return { identity: JSON.stringify([call.agent.id, ctx.fs.processPath(root)]),
         reader: new HarnessManifestReader(ctx.fs, cwd),
-        snapshot: signal => sourceSnapshot(new HarnessSourceReader(ctx.fs, cwd), signal,
+        snapshot: signal => sourceSnapshot(new HarnessSourceReader(ctx.fs, cwd, root), signal,
           { outputDirectories: config.snapshotOutputDirectories ?? [] }) }
     },
     capabilities(call) {
@@ -468,7 +502,7 @@ export function createHarnessHost(ctx: Context, config: HarnessConfig = {}): Pro
     },
     execute: (task, args, call) => executeTask(ctx, task, args, call),
     collect: (task, args, call) => collectTask(ctx, task, args, call),
-    tools: call => ctx.tools.schemas(call.agent).map(tool => ({ source: 'tool', id: `tool:${tool.name}`, name: tool.name, description: tool.description })),
+    tools: call => toolSchemas(ctx.tools, call.agent).map(tool => ({ source: 'tool', id: `tool:${tool.name}`, name: tool.name, description: tool.description })),
     async cancel(receipt, call) {
       if (!receipt.jobId) throw new Error('execution has no native background job')
       const result = await executeNestedTool(ctx, call, brandToolCallId(`${call.callId}:project-ops:cancel`),

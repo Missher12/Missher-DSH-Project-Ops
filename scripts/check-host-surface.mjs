@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SOURCE, createHostResolver, describeHost, selectHostTargets } from './selected-host.mjs'
+import { dynamicPlatformRow } from './platform-row.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -28,7 +29,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const NODE_SERVICES = {
   '@deepseek-ai/dsh-fs-local': ['lstat', 'contains', 'readBytes', 'listDir', 'processPath', 'resolve', 'stat'],
   '@deepseek-ai/dsh-jobs-local': ['wait', 'read', 'get', 'kill'],
-  '@deepseek-ai/dsh-tools': ['schemas', 'register', 'get', 'execute'],
+  '@deepseek-ai/dsh-tools': ['schemas|getAll', 'register', 'get', 'execute'],
   '@deepseek-ai/dsh-tool-bash': ['run_in_background', 'workdir'],
   '@deepseek-ai/dsh-tool-jobs': ['job_kill', 'job_list', 'job_output'],
 }
@@ -100,7 +101,7 @@ function inspectHost(hostRoot, label, sourceKind) {
     const { files, text } = packageJavaScript(directory)
     // Presence of the member name in the compiled bundle is a static clue, not a
     // callable-export proof and not a behavioural result; the report says so.
-    const absent = members.filter(member => !text.includes(member))
+    const absent = members.filter(member => !member.split('|').some(option => text.includes(option)))
     row.packages[name] = { installed: true, libFiles: files, staticClueOnly: true, absentNames: absent }
     for (const member of absent) row.missing.push(`${name} carries no static clue for ${member}`)
   }
@@ -109,7 +110,7 @@ function inspectHost(hostRoot, label, sourceKind) {
     const directory = join(hostRoot, 'node_modules', name)
     if (existsSync(directory)) {
       const { files, text } = packageJavaScript(directory)
-      const absent = members.filter(member => !text.includes(member))
+      const absent = members.filter(member => !member.split('|').some(option => text.includes(option)))
       row.packages[name] = { installed: true, source: 'standalone package', libFiles: files, staticClueOnly: true, absentNames: absent }
       for (const member of absent) row.missing.push(`${name} carries no static clue for ${member}`)
       continue
@@ -144,8 +145,9 @@ function inspectHost(hostRoot, label, sourceKind) {
     row.missing.push('neither the primitives package nor a web shell build is present, so the client surface cannot be checked here')
   }
   if (shell.available) {
-    row.platformRows = PLATFORM_ROWS.filter(platformRow => shell.text.includes(`"${platformRow}"`))
-    for (const platformRow of PLATFORM_ROWS.filter(name => !shell.text.includes(`"${name}"`))) {
+    row.platformRows = PLATFORM_ROWS.filter(name => shell.text.includes(`"${name}"`)
+      || dynamicPlatformRow(name, id => join(hostRoot, 'node_modules', id)))
+    for (const platformRow of PLATFORM_ROWS.filter(name => !row.platformRows.includes(name))) {
       row.missing.push(`the web shell platform table does not expose ${platformRow}`)
     }
   }

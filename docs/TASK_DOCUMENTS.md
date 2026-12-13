@@ -1,6 +1,6 @@
 # Project Ops 开发任务文档
 
-包名为 `@missher/dsh-project-ops`，主名称为 **Project Ops**。“项目任务”仅作为中文说明。0.4.0-alpha.2 是独立候选，正式发布和日常安装由桌面负责人统一完成。
+包名为 `@missher/dsh-project-ops`，主名称为 **Project Ops**。“项目任务”仅作为中文说明。
 
 ## 使用
 
@@ -8,9 +8,9 @@
 
 每个任务写入工作区 `docs/tasks/<UTC日期>-<slug>-<身份摘要>/PLAN.md`。身份摘要来自真实 Host Session ID 与首次原生工具调用 ID。不同会话不能通过本插件修改其他会话的记录；同一会话可有多个独立任务。重启后读取原任务，再以返回的 `taskId` 和 `revision` 继续更新。新调用重试应传已有 taskId，不能再次 begin；同一原生创建调用重放是幂等的。
 
-PLAN 数据字段为 `title`、`requirements`、`design`、`steps[]`、`acceptance[]`、`progress`。每次实质需求或进度变更通过 update 写入完整新值，并附 `expectedRevision`。遇到失败或取消时明确写 `status=failed|cancelled`，继续工作时显式恢复 active。工具退出或回复完成不会改变任务状态；插件不创建调度器、不订阅 turn-end 自动结案。
+PLAN 数据字段为 `title`、`requirements`、`design`、`steps[]`、`acceptance[]`、`progress`。新建时省略标题会沿用任务简称，省略进度会显示“尚未记录进度”。需求、设计和进度可以用文字列表或简单的分项对象。更新时传入 `taskId`、`expectedRevision` 和变化的字段，例如 `"data": {"progress": "已完成导出"}`。省略的字段保留原值，提供的列表整体替换。遇到失败或取消时明确写 `status=failed|cancelled`，继续工作时显式恢复 active。工具退出或回复完成不会改变任务状态；插件不创建调度器、不订阅 turn-end 自动结案。
 
-交付检查后调用 finish，提供 `implementation`、`checks[{criterion,status,evidence}]`、`artifacts[]`、`git`、`release`、`installation`、`limitations[]`、`rollback`。checks 必须与 PLAN 每条验收标准对应，状态为 `reported-pass`、`failed` 或 `unverified`。这些正文是当前会话报告，不能当作插件独立证明。可附原有 verification_gate 的完整参数；插件会用当前激活期的真实回执与源码快照复核，缺失证据明确未验证。不会为写文档重复运行测试。
+交付检查后调用 finish，提供 `implementation`、`checks[{criterion,status,evidence}]`、`artifacts[]`、`git`、`release`、`installation`、`limitations[]`、`rollback`。新建、更新或读取单个方案时会返回带编号的 `criteria`。每个 check 可填从 1 开始的 `criterionIndex` 或原文 `criterion`，若同时提供则须一致。每条标准恰好对应一次，状态为 `reported-pass`、`failed` 或 `unverified`。漏项、重复或不匹配时返回 `status=needs_checks` 和 `recorded=false`。此时未保存交付记录，须按返回的清单补齐，再提交完整报告。没有证据的项目填 `unverified` 并说明原因。成功保存后返回 `recorded=true`。正文由当前会话报告，不能当作插件独立证明。可附原有 verification_gate 的完整参数；插件会用当前激活期的真实回执与源码快照复核，缺失证据明确未验证。不会为写文档重复运行测试。
 
 finish 生成 READY.md 后将 PLAN 标记为 reviewed（已经过交付记录检查），不会自动标“所有事项完成”。原生回执门只反映写交付文档前的源码快照；之后的代码修改仍需重新验证。Git、发布、安装、原生平台和真实模型结果必须分别记录。插件不会提交、推送、发布或安装。
 
@@ -20,7 +20,7 @@ PLAN 是开发方案，READY 是交付情况报告；Word、Excel、PPT、PDF �
 
 ## 界面入口
 
-在加载了插件客户端的 DSH Web / Desktop 会话标题栏，点击 **Project Ops**，可浏览当前项目的任务目录，并通过“方案 / 交付记录”打开原生文件预览。未生成 READY 时按钮禁用；空目录显示使用提示，读取错误明确展示。交付文件可能是历史记录，请核对 PLAN 当前状态和关联修订。其他会话的文档可以按 Host 工作区文件权限查看，但不能冒充原会话续写。
+在加载了插件客户端的 DSH Web / Desktop 会话标题栏，点击 **Project** 或三横线图标，可浏览当前项目的任务目录，并通过“方案 / 交付记录”打开原生文件预览。未生成 READY 时按钮禁用；空目录显示使用提示，读取错误明确展示。交付文件可能是历史记录，请核对 PLAN 当前状态和关联修订。其他会话的文档可以按 Host 工作区文件权限查看，但不能冒充原会话续写。
 
 ## 文件保护与恢复
 

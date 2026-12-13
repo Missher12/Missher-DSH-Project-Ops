@@ -1,3 +1,4 @@
+import { buildRust } from './build-rust.mjs'
 import { existsSync, renameSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -37,6 +38,7 @@ function restorePrevious(kept) {
 recoverInterrupted()
 const kept = keepPrevious()
 try {
+  buildRust(kept ? backup : undefined)
   execFileSync(process.execPath, [require.resolve('tsdown/run'), '--config', 'tsdown.config.ts'], { stdio: 'inherit' })
   if (!existsSync(entry)) throw new Error(`build produced no ${entry}`)
 } catch (error) {

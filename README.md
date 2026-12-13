@@ -8,9 +8,9 @@ Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It pu
 
 ## Current state
 
-- Version **1.0.7** keeps the session-header entry as a compact icon. Download the package from the [v1.0.7 Release](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.0.7).
-- Built for the DeepSeek Harness 0.2 series; compatibility is probed through the methods the plugin actually calls, not pinned to one exact Host version.
-- A package existing, the source being upgraded and a profile having loaded the plugin are three different states; trust the source you installed and what the Host actually loaded.
+- Version **1.1.0** moves delivery indexing, search deduplication, final file selection, snapshot filtering, task planning, receipt checks and acceptance matching to Rust. Host tools, the UI and persistent formats remain compatible.
+- One package supports DeepSeek Harness `0.2.2-rc.5` and `0.3.0-rc.1`. The plugin discovers tools in the current session and keeps native permission checks in place.
+- [Download 1.1.0 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.0) · [Compatibility](docs/COMPATIBILITY.md)
 
 ## What you get
 
@@ -24,7 +24,7 @@ Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It pu
 ## Use it
 
 1. Install the plugin into the target profile (see [Install](INSTALL.md)).
-2. Open a session and click **Project Ops** in the session header.
+2. Open a session and click **Project** or the three-line icon in the header.
 3. Filter by category; click a **file name** to open the native preview.
 4. Click **Show in folder** on the same row: Finder opens with the file selected; copy or drag it from there.
 5. Switch to the Plans area to open PLAN / delivery records. `Escape` closes the panel; `Tab` moves inside it.
@@ -70,11 +70,11 @@ A short **Search** tab records this session's native search output; it is separa
 - A moved or deleted file keeps its row (history stays true); clicking preview or show-in-folder reports a short error so the user can deliver the file again.
 - When the Host lacks file indexing, native preview or desktop reveal, only that capability is turned off with a notice; the panel and the other entries keep working instead of disappearing.
 
-## Session-header icon
+## Session header
 
 - The trigger matches the Host's session-header actions and uses `--dsw-*` theme tokens, so it follows light and dark themes.
-- The button stays 28 × 28 px at every width. Hover to see **Project Ops**, or click the icon to open the panel.
-- Press `Tab` to focus the icon, `Enter` to open the panel and `Escape` to close it and return focus to the icon.
+- The button shows **Project** when the title row is wider than 640 px. On narrower rows, including when a sidebar opens, a three-line icon keeps a 28 × 28 px target. Hover to see **Project Ops**.
+- Press `Tab` to focus the button, `Enter` to open the panel and `Escape` to close it and return focus to the button.
 
 ## Verified scope
 
@@ -90,9 +90,17 @@ These are measured anchors, not acceptance for every platform, every Host versio
 
 ## Install and update
 
-Building a local package from the current `main` source, install, reload and removal live in [Install](INSTALL.md). Install with the desktop that matches the target profile: `dsh plugin --profile <profile> add <local.tgz>`, then reload the profile and **refresh the DSH page** to load the new client UI; confirm no load error and a **Project Ops** entry in the session header. The plugin manager's detail page reads `meta.detail` from the package's `locale/<language>.json` and shows the short intro in `docs/PLUGIN_DETAIL*.md`; the GitHub README stays detailed. Never pass an old source checkout's `lib` off as the frozen package.
+Building a local package from the current `main` source, install, reload and removal live in [Install](INSTALL.md). Install with the desktop that matches the target profile: `dsh plugin --profile <profile> add <local.tgz>`, then reload the profile and **refresh the DSH page** to load the new client UI; confirm no load error and look for **Project** or the three-line icon in the session header. The plugin manager's detail page reads `meta.detail` from the package's `locale/<language>.json` and shows the short intro in `docs/PLUGIN_DETAIL*.md`; the GitHub README stays detailed. Never pass an old source checkout's `lib` off as the frozen package.
+
+## Rust core
+
+Windows and macOS use the same bundled `lib/project-ops.wasm`. Users do not need Rust installed. The module operates on metadata and has no filesystem, network or process imports. DSH retains its own authorization, file access, task execution and receipt ownership checks. Snapshots can read up to four small files of known size at once, preserving the original order and Node's native SHA-256.
+
+The server verifies the module digest and ABI before first use. An unavailable module falls back to the TypeScript implementation. Set `PROJECT_OPS_FORCE_TS=1` in a test process to compare both paths. Install the previous plugin package to roll back. No data migration is required.
 
 ## Develop and check
+
+An ordinary build reuses a matching checked-in module. For changes to Rust, install Rust 1.85 or newer with Cargo, run `rustup target add wasm32-unknown-unknown`, then `pnpm run test:rust` and `pnpm run build:rust` before the checks below. See [Rust dependency notices](docs/RUST_LICENSES.md).
 
 ```sh
 pnpm install --frozen-lockfile

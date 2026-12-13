@@ -8,9 +8,9 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 
 ## 当前状态
 
-- **1.0.7** 将会话顶部入口设为常驻小图标。安装包见 [v1.0.7 Release](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.0.7)。
-- 面向 DeepSeek Harness 0.2 系列；兼容性按插件真正调用的能力探测，而不是绑定某个精确的 Host 版本号。
-- 安装包存在、源码已升级、目标 profile 已加载是三种不同状态；以实际安装来源和宿主实际加载结果为准。
+- **1.1.0** 用 Rust 处理文件索引、搜索去重、自动交付筛选、源码快照筛选、任务依赖、回执判断和验收项匹配。保留原有界面、工具、文档及会话数据格式。
+- 同一安装包支持 DeepSeek Harness `0.2.2-rc.5` 和 `0.3.0-rc.1`。插件按宿主提供的接口读取当前会话可用的工具，并沿用宿主的权限检查。
+- [下载 1.1.0 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.0) · [兼容性说明](docs/COMPATIBILITY.md)
 
 ## 能做什么
 
@@ -24,7 +24,7 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 ## 快速使用
 
 1. 在目标 profile 安装并加载插件（见[安装说明](INSTALL.md)）。
-2. 打开任一会话，点标题栏的 **Project Ops**。
+2. 打开会话，点击标题栏的 **Project** 或三横线图标。
 3. 用分类筛选文件；点**文件名**打开宿主原生预览。
 4. 点同一行的**打开位置**，访达会显示并选中该文件，之后复制文件或拖到聊天即可。
 5. 切到“方案”区打开 PLAN / 交付记录；`Escape` 关闭面板，`Tab` 在面板内移动。
@@ -70,11 +70,11 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 - 文件移动或删除后，行仍会保留（历史事实）；点击预览或打开位置会得到简短错误提示，用户可以据此重新交付文件。
 - 宿主缺少文件索引、原生预览或桌面定位能力时，只关闭对应能力并给出提示，面板与其他入口继续可用，不会整块消失。
 
-## 会话顶部图标
+## 会话顶部入口
 
 - 入口与宿主标题栏动作一致，使用 `--dsw-*` 主题变量，跟随亮/暗主题。
-- 宽栏和窄栏都使用 28 px 见方的小图标按钮。鼠标悬停显示 **Project Ops**，点击打开面板。
-- 按 `Tab` 聚焦图标，`Enter` 打开面板，`Escape` 关闭面板并回到图标。
+- 标题行宽度超过 640 px 时显示 **Project**，收窄后仅显示三横线图标，点击区域为 28 × 28 px。打开侧栏也会触发切换。鼠标悬停显示 **Project Ops**。
+- 按 `Tab` 聚焦入口，`Enter` 打开面板，`Escape` 关闭面板并回到入口。
 
 ## 已核验范围
 
@@ -90,9 +90,17 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 
 ## 安装与更新
 
-从当前 main 源码打包、安装、重载与卸载步骤见[安装说明](INSTALL.md)。通过目标桌面匹配的 `dsh plugin --profile <目标profile> add <本地.tgz>` 安装，重载 profile 并**刷新 DSH 页面**后确认插件无加载错误、会话标题栏出现 **Project Ops**。插件管理器的详情页读取包内 `locale/<语言>.json` 的 `meta.detail`，显示简短介绍（`docs/PLUGIN_DETAIL*.md`）；GitHub 的 README 保留详细说明。不要用旧源码的 `lib` 冒充冻结包。
+从当前 main 源码打包、安装、重载与卸载步骤见[安装说明](INSTALL.md)。通过目标桌面匹配的 `dsh plugin --profile <目标profile> add <本地.tgz>` 安装，重载 profile 并**刷新 DSH 页面**后确认插件无加载错误、会话标题栏出现 **Project** 或三横线图标。插件管理器的详情页读取包内 `locale/<语言>.json` 的 `meta.detail`，显示简短介绍（`docs/PLUGIN_DETAIL*.md`）；GitHub 的 README 保留详细说明。不要用旧源码的 `lib` 冒充冻结包。
+
+## Rust 核心
+
+Windows 和 macOS 共用包内的 `lib/project-ops.wasm`，日常使用无需安装 Rust。模块只接收本次运算所需的元数据，不直接访问文件、网络或进程。DSH 继续负责权限、文件读取、执行任务与核实回执来源。对已知大小的小文件，快照按原顺序汇总，每批最多读取四个。SHA-256 继续使用 Node 的原生实现。
+
+首次使用时校验模块摘要和接口版本。模块不可用时自动使用 TypeScript 兼容路径。开发者可在单次测试进程中设置 `PROJECT_OPS_FORCE_TS=1` 做对照。现有记录无需迁移，回退时可重新安装上一版插件。
 
 ## 开发与检查
+
+已有与源码匹配的模块时，普通构建可直接复用。修改 Rust 后需准备 Rust 1.85 或更高版本、Cargo 和 `wasm32-unknown-unknown` 目标。运行 `rustup target add wasm32-unknown-unknown`、`pnpm run test:rust` 和 `pnpm run build:rust`，再执行下方检查。[Rust 依赖许可](docs/RUST_LICENSES.md)
 
 ```sh
 pnpm install --frozen-lockfile

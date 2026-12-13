@@ -105,7 +105,8 @@ try {
   const patch = join(profileDir, 'cordis.patch.yml')
   const configure = removed => {
     const rows = [
-      { id: 'headless-startup', disabled: true }, { id: 'headless-runner', disabled: true },
+      // The rc.5 sandbox policy needs headlessStartup even with no model runner.
+      { id: 'headless-runner', disabled: true },
       { id: process.platform === 'win32' ? 'pwsh-sandbox' : 'bash-sandbox', config: { timeoutMs: 1500, maxTimeoutMs: 2000, graceMs: 100 } },
       ...removed ? [] : [{ id: 'missher-project-ops', config: { snapshotOutputDirectories: ['packages/app/.output'] } }],
       { insert: [{ id: 'project-ops-profile-probe', name: './project-ops-probe.mjs', config: {
@@ -117,7 +118,8 @@ try {
   configure(false)
   setPhase('probe-installed')
   console.log('official-profile: booting installed plugin through dsh')
-  dsh(['--profile', profile, ...overlay ? ['--patch', overlay] : []])
+  const probe = ['--profile', profile, ...overlay ? ['--patch', overlay] : [], 'project-ops-local-probe']
+  dsh(probe)
   const actual = JSON.parse(readFileSync(join(directory, 'installed.json'), 'utf8'))
   assert.equal(actual.passed, true)
   assert.deepEqual(actual.modelProjection, JSON.parse(readFileSync(join(root, 'tests/fixtures/official-profile.expected.json'), 'utf8')))
@@ -127,7 +129,7 @@ try {
   configure(true)
   setPhase('probe-removed')
   console.log('official-profile: checking tool and prompt absence after CLI removal')
-  dsh(['--profile', profile, ...overlay ? ['--patch', overlay] : []])
+  dsh(probe)
   const removed = JSON.parse(readFileSync(join(directory, 'removed.json'), 'utf8'))
   assert.equal(removed.passed, true)
   assert.equal(sentinel(), before)

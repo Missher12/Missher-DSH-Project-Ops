@@ -353,8 +353,19 @@ export function apply(ctx, config) {
   ctx.effect(() => async () => { abort.abort(); await pending?.catch(() => {}) })
 }
 
+/** Exercise either official ToolRuntime through its own root-call entry. */
+async function executeOne(tools, input) {
+  if (typeof tools.selectExecutor !== 'function' && typeof tools.getAll !== 'function') return tools.execute(input)
+  const { agent, signal, name, callId } = input
+  const batch = await tools.execute({ agent, signal, calls: [
+    { type: 'tool-call', id: callId, name, arguments: JSON.stringify(input.arguments) },
+  ] })
+  assert.equal(batch.results.length, 1)
+  return batch.results[0].result
+}
+
 async function probe(ctx, config, signal, evidence) {
-  const names = ctx.tools.schemas().map(tool => tool.name).filter(name => name.startsWith('missher_project_ops_')).sort()
+  const names = (typeof ctx.tools.schemas === 'function' ? ctx.tools.schemas() : ctx.tools.getAll()).map(tool => tool.name).filter(name => name.startsWith('missher_project_ops_')).sort()
   const prompt = await ctx.systemPrompt.assemble()
   evidence.record('activation', { tools: names, servicePresent: ctx.get('projectOps') !== undefined,
     guidance: prompt.sections.some(section => section.name === 'missher-project-ops:agent-guidance') })
@@ -405,7 +416,7 @@ async function probe(ctx, config, signal, evidence) {
     const callId = ToolCallId(`profile-probe-${ordinal}`)
     enclosingToolCallId = callId
     return evidence.observe('tool', { tool: name, callId, ordinal, taskId: args.taskId ?? 'unavailable',
-      requestedWorkdir: args.workdir ?? 'unavailable' }, () => ctx.agents.withInitiator(agent, () => ctx.tools.execute({
+      requestedWorkdir: args.workdir ?? 'unavailable' }, () => ctx.agents.withInitiator(agent, () => executeOne(ctx.tools, {
       name, arguments: args, agent, callId, signal,
     }))).finally(() => { enclosingToolCallId = undefined })
   }
@@ -459,7 +470,7 @@ async function probe(ctx, config, signal, evidence) {
     try {
       // Built inside the guard: a synchronous throw here must still clear the
       // timers and the abort listener.
-      call = Promise.resolve(ctx.agents.withInitiator(owner, () => ctx.tools.execute({
+      call = Promise.resolve(ctx.agents.withInitiator(owner, () => executeOne(ctx.tools, {
         name: shell,
         arguments: {
           command: startupDiagnosticScript(

@@ -138,3 +138,63 @@ test('finish retries bind the previous revision, and fresh evidence can replace 
   expect(second.revision).toBe(3); expect(second.verification).toBe('新的原生回执验证')
   await expect(f.store.finish(a.taskId, 1, report, '过期请求', f.exec)).rejects.toThrow('Stale task revision')
 })
+
+test('begin accepts list-shaped notes and named design fields, preserving their text in a strict PLAN', async () => {
+  const f = await fixture()
+  const a = await f.store.begin('budget', {
+    requirements: ['导入表格', '导出明细'], design: { layout: '单栏', interaction: '点击预览' },
+    steps: ['解析', { title: '导出', state: 'pending' }], acceptance: '预览可读',
+  }, f.exec)
+  const saved = (await f.store.get(a.taskId, f.exec)).record
+  expect(saved.plan).toEqual({
+    title: 'budget', requirements: '导入表格\n导出明细', design: 'layout: 单栏\ninteraction: 点击预览',
+    steps: ['解析', '导出 (pending)'], acceptance: ['预览可读'], progress: '尚未记录进度',
+  })
+  expect(decodePlan(encodePlan(saved))).toEqual(saved)
+  await expect(f.store.begin('bad', { ...plan, requirements: ['ok', ''] }, f.exec)).rejects.toThrow('requirements')
+  await expect(f.store.begin('bad', { ...plan, progress: [23] }, f.exec)).rejects.toThrow('progress')
+})
+
+test('progress-only updates retain other fields, are retryable and keep revision protection', async () => {
+  const f = await fixture()
+  const a = await f.store.begin('progress', { ...plan, progress: ['已设计'] }, f.exec)
+  const b = await f.store.update(a.taskId, 1, { progress: ['已实现', '待验收'] }, 'active', f.exec)
+  expect(b.revision).toBe(2)
+  expect(await f.store.update(a.taskId, 1, { progress: ['已实现', '待验收'] }, 'active', f.exec)).toEqual(b)
+  await expect(f.store.update(a.taskId, 1, { progress: '旧进度' }, 'active', f.exec)).rejects.toThrow('Stale')
+  for (const bad of [{}, { typo: 'oops' }, { title: '' }, { acceptance: [] }, { steps: [null] }]) {
+    await expect(f.store.update(a.taskId, 2, bad, 'active', f.exec)).rejects.toThrow()
+  }
+  const saved = (await f.store.get(a.taskId, f.exec)).record
+  expect(saved.plan).toEqual({ ...plan, progress: '已实现\n待验收' })
+  expect(saved.revision).toBe(2)
+})
+
+test('a progress note alone cannot resume a failed or cancelled task', async () => {
+  const f = await fixture()
+  const a = await f.store.begin('paused', plan, f.exec)
+  await f.store.update(a.taskId, 1, { progress: '已取消' }, 'cancelled', f.exec)
+  const note = await f.store.update(a.taskId, 2, { progress: '已记录原因' }, undefined, f.exec)
+  expect(note.status).toBe('cancelled')
+  await expect(f.store.finish(a.taskId, 3, report, '未验证', f.exec)).rejects.toThrow('explicitly resume')
+})
+
+test('one-based check references bind to exact criteria and cannot silently remap evidence', async () => {
+  const f = await fixture()
+  const a = await f.store.begin('coverage', { ...plan, acceptance: ['导入', '导出'] }, f.exec)
+  const first = { criterionIndex: 1, status: 'reported-pass', evidence: '表格已导入' }
+  const second = { criterionIndex: 2, status: 'unverified', evidence: '尚未导出' }
+  for (const wrong of [first, { ...second, criterionIndex: 3 }, { ...second, criterionIndex: 0 },
+    { ...second, criterion: '导入' }, { ...second, status: ['reported-pass'] }]) {
+    await expect(f.store.finish(a.taskId, 1, { ...report, checks: [first, wrong] }, '未验证', f.exec)).rejects.toThrow()
+  }
+  expect((await f.store.get(a.taskId, f.exec)).ready.content).toBeUndefined()
+  const result = await f.store.finish(a.taskId, 1, { ...report, checks: [second, first], git: { pushed: false } }, '未验证', f.exec)
+  expect(result.readyValid).toBe(true)
+  const saved = await f.store.get(a.taskId, f.exec)
+  expect(saved.record.delivery?.report.git).toBe('pushed: false')
+  expect(saved.record.delivery?.report.checks).toEqual([
+    { criterion: '导出', status: 'unverified', evidence: '尚未导出' },
+    { criterion: '导入', status: 'reported-pass', evidence: '表格已导入' },
+  ])
+})

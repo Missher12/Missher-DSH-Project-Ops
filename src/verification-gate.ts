@@ -1,3 +1,4 @@
+import { rust } from './rust-core.ts'
 import type { ExecutionReceipt, ProjectTask } from './contracts.ts'
 import type { TaskPlan } from './task-planning.ts'
 
@@ -74,10 +75,35 @@ export function evaluateVerificationGate(
   if (plan.tasks.length === 0) reasons.add('no-required-tasks')
   const requiredTaskIds = plan.tasks.map(task => task.id)
   const currentById = new Map(tasks.map(task => [task.id, task] as const))
-  const receiptByTask = new Map<string, ExecutionReceipt>()
-  for (const taskId of requiredTaskIds) {
-    const selected = latestReceipt(receipts.filter(receipt => receipt.taskId === taskId))
-    if (selected !== undefined) receiptByTask.set(taskId, selected)
+  const grouped = new Map<string, ExecutionReceipt[]>()
+  for (const receipt of receipts) {
+    const group = grouped.get(receipt.taskId)
+    if (group) group.push(receipt)
+    else grouped.set(receipt.taskId, [receipt])
+  }
+  const receiptByTask = new Map(requiredTaskIds.map(id => [id, latestReceipt(grouped.get(id) ?? [])]))
+  const identity = ({ source, workspace, purpose, manifestDigest }: ProjectTask | ExecutionReceipt) =>
+    ({ source, workspace, purpose, manifestDigest })
+  const result = rust<{
+    verdict: VerificationVerdict; reasonCodes: string[]; missingTaskIds: number[]; runningTaskIds: number[]
+    failedTaskIds: number[]; staleTaskIds: number[]
+  }>('verify', {
+    incomplete: plan.diagnostics.length > 0, mismatch: expectedPlanDigest !== plan.planDigest,
+    rows: plan.tasks.map(task => {
+      const current = currentById.get(task.id)
+      const receipt = receiptByTask.get(task.id)
+      return [task.manifestDigest, current && identity(current),
+        receipt && { ...identity(receipt), outcome: receipt.outcome, success: receipt.exitCode === 0 }]
+    }),
+  })
+  if (result) {
+    const id = (index: number) => requiredTaskIds[index]!
+    return {
+      gateVersion: 1, verdict: result.verdict, planDigest: plan.planDigest, requiredTaskIds,
+      missingTaskIds: result.missingTaskIds.map(id), runningTaskIds: result.runningTaskIds.map(id),
+      failedTaskIds: result.failedTaskIds.map(id), staleTaskIds: result.staleTaskIds.map(id),
+      reasonCodes: result.reasonCodes,
+    }
   }
 
   const missingTaskIds: string[] = []

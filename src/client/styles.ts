@@ -24,6 +24,7 @@ export const PROJECT_OPS_CSS: string = css
 export const styles = {
   root: 'po-root',
   trigger: 'po-trigger',
+  triggerLabel: 'po-trigger-label',
   triggerIcon: 'po-trigger-icon',
   menu: 'po-menu',
   header: 'po-header',

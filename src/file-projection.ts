@@ -1,8 +1,9 @@
+import { rust } from './rust-core.ts'
 import { posix, win32 } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import { z } from 'zod'
-import { FILES_PROJECTION, type DeliveredFiles } from './delivered-files.ts'
+import { FILES_PROJECTION, type DeliveredFile, type DeliveredFiles } from './delivered-files.ts'
 
 interface FileState { cwd: string; pending: Record<string, string>; view: DeliveredFiles }
 declare module '@deepseek-ai/dsh-session-projection/types' {
@@ -18,17 +19,50 @@ const viewSchema = z.object({
 const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 const validPath = (path: unknown): path is string => typeof path === 'string' && path.trim() !== '' && path.length <= 4096 && !/[\u0000-\u001f]/u.test(path)
 
-function addFile(state: FileState, value: unknown, updatedAt: number): FileState {
+function deliveredFile(state: FileState, value: unknown, updatedAt: number): DeliveredFile | undefined {
   const file = record(value)
-  if (!validPath(file.path) || !Number.isFinite(updatedAt)) return state
+  if (!validPath(file.path)) return
   const paths = /^[a-z]:[\\/]|^\\\\/iu.test(file.path) || /^[a-z]:[\\/]|^\\\\/iu.test(state.cwd) ? win32 : posix
   const path = paths.isAbsolute(file.path) || !state.cwd ? paths.normalize(file.path) : paths.resolve(state.cwd, file.path)
-  // The task browser owns these process documents; they are not file deliverables.
-  if (/(?:^|\/)docs\/tasks\/\d{4}-\d{2}-\d{2}-[a-z0-9-]{1,48}-[a-f0-9]{16}\/(?:PLAN|READY)\.md$/u.test(path.replaceAll('\\', '/'))) return state
-  const previous = state.view.files.find(row => row.path === path)
-  const next = { ...previous, path, updatedAt, ...(typeof file.description === 'string' ? { description: file.description.slice(0, 4000) } : {}) }
-  const files = [next, ...state.view.files.filter(row => row.path !== path)]
-  return { ...state, view: { files: files.slice(0, MAX_FILES), truncated: state.view.truncated || files.length > MAX_FILES } }
+  if (!validPath(path)) return
+  return { path, updatedAt, ...(typeof file.description === 'string' ? { description: file.description.slice(0, 4000) } : {}) }
+}
+
+function prepend(view: DeliveredFiles, file: DeliveredFile): DeliveredFiles {
+  const old = view.files.find(row => row.path === file.path)
+  const files = [{ ...old, ...file }, ...view.files.filter(row => row.path !== file.path)]
+  return { files: files.slice(0, MAX_FILES), truncated: view.truncated || files.length > MAX_FILES }
+}
+
+interface DeliveryIndex { rows: [number, number][]; truncated: boolean }
+
+/** The Wasm index never receives descriptions, timestamps or private file contents. */
+function addFiles(state: FileState, values: unknown[], updatedAt: number): FileState {
+  if (!Number.isFinite(updatedAt)) return state
+  const incoming = values.map(value => deliveredFile(state, value, updatedAt)).filter(file => file !== undefined)
+  if (!incoming.length) return state
+  // For an individual edit avoid transferring the whole session for one lookup.
+  const previous = incoming.length === 1 ? [] : state.view.files
+  const index = rust<DeliveryIndex>('deliveries', {
+    previous: previous.map(file => file.path),
+    incoming: incoming.map(file => [file.path, file.description !== undefined]), limit: MAX_FILES,
+  })
+  if (!index) {
+    let view = state.view
+    for (const file of incoming) {
+      const { path } = file
+      if (/(?:^|\/)docs\/tasks\/\d{4}-\d{2}-\d{2}-[a-z0-9-]{1,48}-[a-f0-9]{16}\/(?:PLAN|READY)\.md$/u.test(path.replaceAll('\\', '/'))) continue
+      view = prepend(view, file)
+    }
+    return view === state.view ? state : { ...state, view }
+  }
+  if (incoming.length === 1) return index.rows.length ? { ...state, view: prepend(state.view, incoming[0]!) } : state
+  const rows = previous.concat(incoming)
+  const files = index.rows.map(([i, d]) => {
+    const current = rows[i]!
+    return d === i || rows[d]!.description === undefined ? current : { ...current, description: rows[d]!.description }
+  })
+  return { ...state, view: { files, truncated: state.view.truncated || index.truncated } }
 }
 
 /** Reuses the Host's replay, checkpoint and live notification machinery. */
@@ -39,7 +73,7 @@ const definition = {
   apply(state, event) {
     const data = record(event.data)
     if (String(event.type) === 'deliverables/presented' && Array.isArray(data.files)) {
-      return data.files.reduce<FileState>((next, file) => addFile(next, file, event.time), state)
+      return addFiles(state, data.files, event.time)
     }
     if (event.type === 'tool/call' && typeof data.callId === 'string' && typeof data.arguments === 'string') {
       let args: Record<string, unknown>
@@ -57,16 +91,16 @@ const definition = {
       const path = record(data.meta).path ?? pending[callId]
       delete pending[callId]
       const next = { ...state, pending }
-      return message.isError === true ? next : addFile(next, { path }, event.time)
+      return message.isError === true ? next : addFiles(next, [{ path }], event.time)
     }
     if (event.type === 'turn/end' && Object.keys(state.pending).length) return { ...state, pending: {} }
     return state
   },
   wire: { viewSchema, view: state => state.view },
-} satisfies ProjectionDefinition<typeof FILES_PROJECTION>
+} satisfies ProjectionDefinition<typeof FILES_PROJECTION, FileState>
 
 export function registerFileProjection(ctx: Context): void {
-  ctx.inject(['sessionProjections'], inner => {
-    if (typeof inner.sessionProjections.register === 'function') inner.sessionProjections.register(definition)
+  ctx.inject(['sessionProjections'], async inner => {
+    if (typeof inner.sessionProjections.register === 'function') await inner.sessionProjections.register(definition)
   })
 }

@@ -1,3 +1,4 @@
+import { rust } from './rust-core.ts'
 import { posix, win32 } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
@@ -55,35 +56,43 @@ function resolveHit(cwd: string, value: unknown): string | undefined {
   return paths.resolve(cwd, value)
 }
 
-/** Dedupe and bound one result list, preserving the Host's order. */
-function uniquePaths(cwd: string, values: unknown): { paths: string[]; truncated: boolean } {
-  if (!Array.isArray(values)) return { paths: [], truncated: false }
+/** Preserve Host order while carrying only keys across the Wasm boundary. */
+function uniqueKeys(keys: string[], limit: number): [number[], number] {
+  const result = rust<[number[], number]>('unique', [keys, limit])
+  if (result) return result
   const seen = new Set<string>()
-  let unresolved = 0
-  for (const value of values) {
-    const path = resolveHit(cwd, value)
-    if (path !== undefined) { if (!seen.has(path)) seen.add(path) } else if (validPath(value)) unresolved += 1
-  }
-  // A relative hit without a known absolute cwd is not clickable, but the entry
-  // must still say that some hits were not shown.
-  return { paths: [...seen].slice(0, SEARCH_LIMITS.files), truncated: seen.size > SEARCH_LIMITS.files || unresolved > 0 }
+  const keep: number[] = []
+  keys.forEach((key, i) => {
+    if (seen.has(key)) return
+    seen.add(key)
+    if (keep.length < limit) keep.push(i)
+  })
+  return [keep, seen.size]
 }
 
-/** Dedupe web sources by URL; a malformed or non-http(s) source is dropped. */
-function uniqueSources(values: unknown): { sources: SearchWebSource[]; total: number; truncated: boolean } {
-  if (!Array.isArray(values)) return { sources: [], total: 0, truncated: false }
-  const seen = new Set<string>()
-  const sources: SearchWebSource[] = []
+function uniquePaths(cwd: string, values: unknown[]): { paths: string[]; truncated: boolean } {
+  const keys: string[] = []
+  let unresolved = false
+  for (const value of values) {
+    const path = resolveHit(cwd, value)
+    if (path !== undefined && validPath(path)) keys.push(path)
+    else if (validPath(value)) unresolved = true
+  }
+  const [keep, total] = uniqueKeys(keys, SEARCH_LIMITS.files)
+  return { paths: keep.map(i => keys[i]!), truncated: total > keep.length || unresolved }
+}
+
+function uniqueSources(values: unknown[]): { sources: SearchWebSource[]; total: number; truncated: boolean } {
+  const candidates: SearchWebSource[] = []
   for (const value of values) {
     const source = record(value)
     const url = safeHttpUrl(source.url)
-    if (url === undefined || seen.has(url)) continue
+    if (url === undefined || url.length > 4096) continue
     const title = typeof source.title === 'string' && source.title.trim() !== '' ? source.title.slice(0, 1000) : url
-    seen.add(url)
-    sources.push({ title, url })
+    candidates.push({ title, url })
   }
-  // `total` counts the compliant deduplicated sources before our display cap.
-  return { sources: sources.slice(0, SEARCH_LIMITS.sources), total: seen.size, truncated: seen.size > SEARCH_LIMITS.sources }
+  const [keep, total] = uniqueKeys(candidates.map(source => source.url), SEARCH_LIMITS.sources)
+  return { sources: keep.map(i => candidates[i]!), total, truncated: total > keep.length }
 }
 
 /** The query text one native call carries. */
@@ -197,10 +206,10 @@ export const searchProjection = {
     return state
   },
   wire: { viewSchema, view: (state: SearchState) => state.view },
-} satisfies ProjectionDefinition<typeof SEARCH_PROJECTION>
+} satisfies ProjectionDefinition<typeof SEARCH_PROJECTION, SearchState>
 
 export function registerSearchProjection(ctx: Context): void {
-  ctx.inject(['sessionProjections'], inner => {
-    if (typeof inner.sessionProjections.register === 'function') inner.sessionProjections.register(searchProjection)
+  ctx.inject(['sessionProjections'], async inner => {
+    if (typeof inner.sessionProjections.register === 'function') await inner.sessionProjections.register(searchProjection)
   })
 }

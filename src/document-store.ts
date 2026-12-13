@@ -2,7 +2,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { FsTarget, FsVersion, FsWriteIntent } from '@deepseek-ai/dsh-fs'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
-import { DOCUMENT_LIMIT, TASK_DIRECTORY, decodePlan, digest, encodePlan, parsePlan, parseReport, encodeReady, recoverReady, type TaskRecord, type TaskStatus } from './task-documents.ts'
+import { DOCUMENT_LIMIT, TASK_DIRECTORY, decodePlan, digest, encodePlan, encodeReady, recoverReady, type TaskRecord, type TaskStatus } from './task-documents.ts'
+import { numberedCriteria, planInput, reportInput } from './document-input.ts'
 
 interface ObservedFile { target: FsTarget; content: string | undefined; version: FsVersion | undefined }
 /** Filesystem operations use the Host provider, policy, observation guard, and atomic writes. */
@@ -85,6 +86,9 @@ export class DocumentStore {
   summary(record: TaskRecord, readyValid = false) {
     return { taskId: record.taskId, title: record.plan.title, revision: record.revision, status: record.status, planPath: this.path(record.taskId, 'PLAN.md'), readyPath: readyValid ? this.path(record.taskId, 'READY.md') : null, verification: record.delivery?.verification ?? '未验证', readyValid }
   }
+  planSummary(record: TaskRecord, readyValid = false) {
+    return { ...this.summary(record, readyValid), criteria: numberedCriteria(record.plan) }
+  }
   async mutate<T>(key: string, exec: ToolRunContext, fn: () => Promise<T>): Promise<T> {
     const id = `${this.owner(exec).cwd}\0${key}`
     if (this.busy.has(id)) throw new Error('Task write already in progress; inspect and retry')
@@ -92,16 +96,17 @@ export class DocumentStore {
     try { return await fn() } finally { this.busy.delete(id) }
   }
   async begin(slug: string, value: unknown, exec: ToolRunContext) {
+    slug = slug.replaceAll('_', '-').toLowerCase()
     if (!/^[a-z0-9][a-z0-9-]{0,47}$/u.test(slug)) throw new Error('slug must contain 1–48 lowercase letters, numbers, or hyphens')
     const owner = this.owner(exec)
+    const plan = planInput(value, { slug })
     // The original Host call identifies creation. Retries of that call use the same directory.
     const suffix = digest(`${owner.sessionId}\0${exec.callId}`).slice(0, 16)
     const existing = (await this.list(exec)).find(row => row.taskId.endsWith(`-${suffix}`))
-    const plan = parsePlan(value)
     if (existing) {
       const saved = await this.get(existing.taskId, exec)
       if (JSON.stringify(saved.record.plan) !== JSON.stringify(plan)) throw new Error('Creation call already exists with different content; use update')
-      return this.summary(saved.record, saved.readyValid)
+      return this.planSummary(saved.record, saved.readyValid)
     }
     const created = new Date().toISOString()
     const taskId = `${created.slice(0, 10)}-${slug}-${suffix}`
@@ -111,32 +116,37 @@ export class DocumentStore {
       const before = await this.read(path, exec)
       if (before.content !== undefined) throw new Error('Task directory already exists; inspect before retrying')
       await this.write(path, encodePlan(record), before, exec)
-      return this.summary(record)
+      return this.planSummary(record)
     })
   }
-  async update(taskId: string, revision: number, value: unknown, status: TaskStatus, exec: ToolRunContext) {
+  async update(taskId: string, revision: number, value: unknown, status: Exclude<TaskStatus, 'reviewed'> | undefined, exec: ToolRunContext) {
     return this.mutate(taskId, exec, async () => {
       const saved = await this.get(taskId, exec)
-      const plan = parsePlan(value)
-      if (saved.record.status === status && JSON.stringify(saved.record.plan) === JSON.stringify(plan) && !saved.record.delivery) return this.summary(saved.record)
+      const plan = planInput(value, { previous: saved.record.plan })
+      const nextStatus = status ?? (saved.record.status === 'reviewed' ? 'active' : saved.record.status)
+      if (saved.record.status === nextStatus && JSON.stringify(saved.record.plan) === JSON.stringify(plan) && !saved.record.delivery) return this.planSummary(saved.record)
       if (saved.record.revision !== revision) throw new Error('Stale task revision; read current PLAN before updating')
       if (saved.record.delivery && !saved.readyValid) throw new Error('READY manually edited or missing; preserve and reconcile it')
-      const record: TaskRecord = { ...saved.record, plan, status, revision: revision + 1 }
+      const record: TaskRecord = { ...saved.record, plan, status: nextStatus, revision: revision + 1 }
       if (record.delivery) record.previousReadyHash = record.delivery.readyHash
       delete record.delivery
       // Old READY remains as historical evidence, but is no longer advertised as current.
       await this.write(this.path(taskId, 'PLAN.md'), encodePlan(record), saved.plan, exec)
-      return this.summary(record)
+      return this.planSummary(record)
     })
   }
   async finish(taskId: string, revision: number, value: unknown, verification: string, exec: ToolRunContext) {
     return this.mutate(taskId, exec, async () => {
       const saved = await this.get(taskId, exec)
-      const report = parseReport(value, saved.record.plan)
-      if (saved.record.delivery && saved.readyValid && JSON.stringify(saved.record.delivery.report) === JSON.stringify(report) && (revision === saved.record.revision - 1 || (revision === saved.record.revision && verification === saved.record.delivery.verification))) return this.summary(saved.record, true)
-      if (saved.record.revision !== revision) throw new Error('Stale task revision; read current PLAN before finishing')
       if (saved.record.status === 'cancelled' || saved.record.status === 'failed') throw new Error('Failed or cancelled task must explicitly resume before delivery review')
       if (saved.record.delivery && !saved.readyValid) throw new Error('READY manually edited or missing; preserve and reconcile it')
+      const stale = saved.record.revision !== revision
+      const retry = saved.record.delivery && revision === saved.record.revision - 1
+      if (stale && !retry) throw new Error('Stale task revision; read current PLAN before finishing')
+      const report = reportInput(value, saved.record.plan)
+      const prior = saved.record.delivery
+      if (prior && (retry || verification === prior.verification) && JSON.stringify(prior.report) === JSON.stringify(report)) return this.summary(saved.record, true)
+      if (stale) throw new Error('Stale task revision; read current PLAN before finishing')
       const recovered = saved.ready.content === undefined ? undefined : recoverReady(saved.ready.content, saved.record, report)
       verification = recovered ?? verification
       const ready = encodeReady(saved.record, report, verification)

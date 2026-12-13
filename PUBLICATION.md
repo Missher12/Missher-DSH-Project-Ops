@@ -1,3 +1,26 @@
+# Project Ops 1.1.0 · 2026-12-14
+
+同一个安装包适用于 DeepSeek Harness `0.2.2-rc.5` 和 `0.3.0-rc.1`。本次正式发布的是 Project Ops，两版宿主均为发布候选版。
+
+- 会话标题栏在宽屏显示 **Project**，空间不足时显示三横线。文件按扩展名分类，项目方案单独显示。
+- 文件索引、搜索去重、交付筛选、快照筛选、任务规划、回执判断和验收项匹配由 Rust/WASM 处理。保留 TypeScript 回退，使用时无需安装 Rust。
+- 按当前会话的权限获取工具，兼容两代 DSH 工具接口。插件沿用宿主的预览、文件定位和权限检查。
+- 正常结束时，本轮专用交付目录里的最终文件会出现在聊天和 Project Ops 中，包括 Python 和 Shell 生成的文件。保留原有会话和文档格式。
+
+## 安装
+
+下载 `missher-dsh-project-ops-1.1.0.tgz` 和 `SHA256SUMS`，核对摘要后在 DSH 插件管理器中安装本地包。已有同名插件时使用原实例更新。[安装说明](https://github.com/Missher12/Missher-DSH-Project-Ops/blob/v1.1.0/INSTALL.md)
+
+```text
+3f3d96f49f4d8afaba8fa703a8889b89a6b29b7c603fa378d6a9d8971c6e79f0  missher-dsh-project-ops-1.1.0.tgz
+```
+
+## 验证范围
+
+Intel Mac 上两版官方 DSH 分别完成隔离安装、9 个工具注册、18 项行为检查和卸载。新版 Web 宿主用本地固定模型提供调用参数，真实执行文件生成、自动交付、搜索及表格预览。插件测试 231 项和 Rust 测试 7 项通过。正式包的运行文件与 1.1.0-rc.2 逐字节相同。Windows 和 Apple Silicon 桌面端仍待真机验证。
+
+[正式发布页](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.0) · [文件校验](SHA256SUMS)
+
 # Project Ops 1.0.0
 
 1.0.0 提供会话文件分类、文件预览与打开位置、独立的项目方案、精简界面与窄栏图标。本轮修复了 0.4.2 遗留的本机构建环境问题，安装包由当前源码重新构建。

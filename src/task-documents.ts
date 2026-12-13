@@ -59,8 +59,8 @@ export function parseReport(value: unknown, plan: DevelopmentPlan): DeliveryRepo
     const check = object(item)
     const criterion = text(check.criterion, 'criterion')
     const status = check.status
-    if (!['reported-pass', 'failed', 'unverified'].includes(String(status))) throw new Error('Check status must distinguish reported-pass, failed, and unverified')
-    return { criterion, status: status as DeliveryReport['checks'][number]['status'], evidence: text(check.evidence, 'evidence') }
+    if (status !== 'reported-pass' && status !== 'failed' && status !== 'unverified') throw new Error('Check status must distinguish reported-pass, failed, and unverified')
+    return { criterion, status, evidence: text(check.evidence, 'evidence') } satisfies DeliveryReport['checks'][number]
   })
   if (new Set(checks.map(c => c.criterion)).size !== checks.length || checks.some(c => !plan.acceptance.includes(c.criterion))) throw new Error('Report criteria differ from PLAN')
   return { implementation: text(row.implementation, 'implementation'), checks, artifacts: texts(row.artifacts, 'artifacts', true), git: text(row.git, 'git'), release: text(row.release, 'release'), installation: text(row.installation, 'installation'), limitations: texts(row.limitations, 'limitations', true), rollback: text(row.rollback, 'rollback') }

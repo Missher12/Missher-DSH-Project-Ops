@@ -17,13 +17,12 @@
   min-width: 0;
 }
 
-/*
- * Trigger: the native 28px header action with a centered icon.
- */
+/* Use the compact entry until the Host title row provides enough space. */
 .po-trigger {
   display: inline-flex;
   anchor-name: var(--po-anchor-name);
   flex: none;
+  box-sizing: border-box;
   align-items: center;
   justify-content: center;
   width: 28px;
@@ -33,6 +32,9 @@
   border-radius: var(--dsw-radius-sm);
   background: transparent;
   color: var(--dsw-alias-label-tertiary);
+  font-family: var(--dsw-font-family);
+  font-size: var(--dsw-font-xxs-12-font-size);
+  line-height: var(--dsw-font-xxs-12-line-height);
   cursor: pointer;
 }
 
@@ -48,6 +50,28 @@
 
 .po-trigger-icon {
   flex: none;
+}
+
+.po-trigger-label {
+  display: none;
+  white-space: nowrap;
+}
+
+/* DSH makes the title row an inline-size container. Opening either sidebar
+   can change the available width without resizing the application window. */
+@container (width > 640px) {
+  .po-trigger {
+    width: auto;
+    padding-inline: 6px;
+  }
+
+  .po-trigger-icon {
+    display: none;
+  }
+
+  .po-trigger-label {
+    display: inline;
+  }
 }
 
 /*

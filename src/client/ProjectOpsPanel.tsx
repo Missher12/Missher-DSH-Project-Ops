@@ -35,7 +35,7 @@ export interface TriggerProps {
 }
 
 /**
- * Session-header entry: a 28px icon button with a name on hover.
+ * Keep one focusable anchor when the session header changes width.
  * @param props - locale, open state, optional count, anchor ref and toggle.
  * @returns the trigger button.
  */
@@ -52,7 +52,10 @@ export function ProjectOpsTrigger({ t, open, count, triggerRef, onToggle }: Trig
       title={t('trigger.label')}
       onClick={onToggle}
     >
-      <IconChecklistOutlineRegular size={14} className={styles.triggerIcon} />
+      <span className={styles.triggerLabel} aria-hidden="true">Project</span>
+      <svg className={styles.triggerIcon} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      </svg>
     </button>
   )
 }

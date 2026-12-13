@@ -65,3 +65,25 @@ test('keeps managed plans and delivery records out of the actual-file list', asy
     expect(value).toEqual({ files: [{ path: '/work/PLAN.md', updatedAt: 0 }, { path: '/work/方案.docx', updatedAt: 0 }], truncated: false })
   } finally { await fiber.dispose() }
 })
+
+test('Windows drive and UNC deliveries retain their identity after repeated updates and eviction', async () => {
+  const {ctx, fiber} = await registry()
+  try {
+    const cwd = 'C:\\工作区\\采购'
+    const files = [
+      {path:'报告.xlsx',description:'旧说明'}, {path:'\\\\files\\团队\\报告.xlsx'},
+      {path:'docs\\tasks\\2026-12-12-a-0123456789abcdef\\PLAN.md'}, {path: 'C:/工作区/采购/报告.xlsx'},
+    ]
+    const restore = (rows: typeof files) => ctx.sessionProjections.restore({},
+      [event(0, 'deliverables/presented', {turn: 1,callId:'p',files:rows})] as never, 0 as never,
+      {...header,cwd} as never, 0 as never).snapshot.values[key]
+    expect(restore(files)).toEqual({files:[
+      {path:cwd+'\\报告.xlsx', description:'旧说明', updatedAt:0},
+      {path:'\\\\files\\团队\\报告.xlsx', updatedAt:0},
+    ],truncated:false})
+    const many = restore([...files, ...Array.from({length: 1000}, (_,i) => ({path:i+'.pdf'})), {path:'报告.xlsx'}])
+    expect(many?.files).toHaveLength(1000)
+    expect(many?.files[0]).toEqual({path:cwd+'\\报告.xlsx', updatedAt:0})
+    expect(many?.truncated).toBe(true)
+  } finally { await fiber.dispose() }
+})

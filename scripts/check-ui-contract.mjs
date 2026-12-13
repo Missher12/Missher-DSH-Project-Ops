@@ -17,6 +17,7 @@
  * Evidence: .artifacts/ui-contract/report.json
  */
 import assert from 'node:assert/strict'
+import { dynamicPlatformRow } from './platform-row.mjs'
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -62,9 +63,11 @@ function definedTokens(source) {
   return new Set([...source.matchAll(/(--dsw-[a-z0-9-]+)\s*:/gu)].map(match => match[1]))
 }
 
-/** Named runtime exports of a client library's ESM entry. */
+/** Runtime exports from ESM entries and 0.3 bundled CommonJS factories. */
 function runtimeExports(directory) {
-  const entry = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).exports?.['.']?.default
+  const entry = dynamicPlatformRow('@deepseek-ai/dsh-client-ui-primitives', () => directory)
+    ? './lib/client.js'
+    : JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).exports?.['.']?.default
   assert.equal(typeof entry, 'string', `no runtime entry for ${directory}`)
   const source = readFileSync(join(directory, entry), 'utf8')
   const names = new Set()
@@ -75,6 +78,7 @@ function runtimeExports(directory) {
     }
   }
   for (const declaration of source.matchAll(/export\s+(?:declare\s+)?(?:const|function|class)\s+([A-Za-z_$][\w$]*)/gu)) names.add(declaration[1])
+  for (const match of source.matchAll(/\bexports\.([A-Za-z_$][\w$]*)\s*=(?!=)/gu)) names.add(match[1])
   return { names, entry }
 }
 
@@ -122,7 +126,7 @@ assert(primitiveImports.size > 0, 'no platform primitives import found to verify
 const shellAssets = readdirSync(join(shellDir, 'dist/assets')).filter(name => name.endsWith('.js'))
 const shellText = shellAssets.map(name => readFileSync(join(shellDir, 'dist/assets', name), 'utf8')).join('\n')
 const platformRows = ['react', 'react/jsx-runtime', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-slots']
-const missingRows = platformRows.filter(row => !shellText.includes(`"${row}"`))
+const missingRows = platformRows.filter(row => !shellText.includes(`"${row}"`) && !dynamicPlatformRow(row, optionalPackage))
 
 /** Export-level proof, or an explicit statement that it needs a real load. */
 function primitiveProof() {

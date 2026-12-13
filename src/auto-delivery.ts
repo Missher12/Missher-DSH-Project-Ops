@@ -1,3 +1,4 @@
+import { rust } from './rust-core.ts'
 import { randomUUID } from 'node:crypto'
 import { posix, win32 } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -45,9 +46,12 @@ async function finalFiles(fs: FileSystem, turn: DeliveryTurn, signal: AbortSigna
   if (!fs.contains(root, target) || target.targetKey === root.targetKey) return []
 
   const files: NativeDelivery['files'] = []
-  for (const entry of await fs.listDir(target, signal)) {
-    if (entry.type !== 'file' || !entry.name || entry.name.startsWith('.')
-      || /[\\/\u0000-\u001f]/u.test(entry.name) || /(?:\.part|\.tmp|~)$/iu.test(entry.name)) continue
+  const entries = (await fs.listDir(target, signal)).filter(entry => entry.type === 'file')
+  const names = entries.map(entry => entry.name)
+  const indices = rust<number[]>('finalNames', names) ?? names.flatMap((name, i) =>
+    !name || name.startsWith('.') || /[\\/\u0000-\u001f]/u.test(name) || /(?:\.part|\.tmp|~)$/iu.test(name) ? [] : [i])
+  for (const index of indices) {
+    const entry = entries[index]!
     if (!fs.contains(target, entry.target)) continue
     if ((await fs.lstat(`${directory}/${entry.name}`, options, signal))?.type !== 'file') continue
     const path = fs.processPath(entry.target)
