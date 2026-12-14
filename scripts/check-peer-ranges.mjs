@@ -76,16 +76,16 @@ const { semver, version: semverVersion, hostRoot, anchor, source: semverSource }
  * Versions each peer range must admit, and must reject. The included set is
  * exactly the real Host anchors: community rc.2 (`0.2.0-rc.2`), community
  * alpha.2 (`0.2.1-alpha.2`) and official npm alpha.5 (`0.2.1-alpha.5`, Cordis
- * `4.0.5`), plus the tested 0.2.2-rc.5 and 0.3.0-rc.1 releases.
+ * `4.0.5`), plus the tested 0.2.2-rc.5, 0.3.0-rc.1 and 0.3.0-rc.2 releases.
  */
-const HOST_ANCHORS = ['0.2.0-rc.2', '0.2.1-alpha.2', '0.2.1-alpha.5', '0.2.2-rc.5', '0.3.0-rc.1']
+const HOST_ANCHORS = ['0.2.0-rc.2', '0.2.1-alpha.2', '0.2.1-alpha.5', '0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2']
 const EXPECTATIONS = {
   '@deepseek-ai/dsh-fs': { include: [...HOST_ANCHORS, '0.2.1', '0.2.5'], exclude: ['0.2.0-rc.1', '0.2.1-alpha.1', '0.3.0-alpha.1', '0.3.0', '0.1.9', '1.0.0'] },
   '@deepseek-ai/dsh-tools': { include: HOST_ANCHORS, exclude: ['0.3.0', '1.0.0'] },
   '@deepseek-ai/dsh-jobs': { include: HOST_ANCHORS, exclude: ['0.3.0', '1.0.0'] },
   '@deepseek-ai/dsh-agent': { include: HOST_ANCHORS, exclude: ['0.3.0', '1.0.0'] },
   '@deepseek-ai/dsh-llm': { include: HOST_ANCHORS, exclude: ['0.3.0', '1.0.0'] },
-  '@deepseek-ai/dsh-session-projection': { include: HOST_ANCHORS, exclude: ['0.3.0-alpha.1', '0.3.0-rc.2', '0.3.0', '1.0.0'] },
+  '@deepseek-ai/dsh-session-projection': { include: HOST_ANCHORS, exclude: ['0.3.0-alpha.1', '0.3.0-rc.3', '0.3.0', '1.0.0'] },
   '@deepseek-ai/dsh-util-values': { include: HOST_ANCHORS, exclude: ['0.3.0', '1.0.0'] },
   '@deepseek-ai/cordis': { include: ['4.0.4', '4.0.5-alpha.1', '4.0.5', '4.1.0'], exclude: ['4.0.3', '3.9.9', '5.0.0-alpha.1', '5.0.0'] },
   'react': { include: ['18.2.0', '18.3.1'], exclude: ['17.0.2', '19.0.0'] },

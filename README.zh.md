@@ -8,9 +8,9 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 
 ## 当前状态
 
-- **1.1.0** 用 Rust 处理文件索引、搜索去重、自动交付筛选、源码快照筛选、任务依赖、回执判断和验收项匹配。保留原有界面、工具、文档及会话数据格式。
-- 同一安装包支持 DeepSeek Harness `0.2.2-rc.5` 和 `0.3.0-rc.1`。插件按宿主提供的接口读取当前会话可用的工具，并沿用宿主的权限检查。
-- [下载 1.1.0 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.0) · [兼容性说明](docs/COMPATIBILITY.md)
+- **1.1.1** 新增 DSH `0.3.0-rc.2` 安装支持。沿用 1.1.0 的 Rust/WASM 核心、界面、工具和数据格式。
+- 同一安装包支持 DeepSeek Harness `0.2.2-rc.5`、`0.3.0-rc.1` 和 `0.3.0-rc.2`。插件按宿主提供的接口读取当前会话可用的工具，并沿用宿主的权限检查。
+- [下载 1.1.1 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.1) · [兼容性说明](docs/COMPATIBILITY.md)
 
 ## 能做什么
 

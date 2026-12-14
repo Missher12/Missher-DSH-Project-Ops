@@ -8,9 +8,9 @@ Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It pu
 
 ## Current state
 
-- Version **1.1.0** moves delivery indexing, search deduplication, final file selection, snapshot filtering, task planning, receipt checks and acceptance matching to Rust. Host tools, the UI and persistent formats remain compatible.
-- One package supports DeepSeek Harness `0.2.2-rc.5` and `0.3.0-rc.1`. The plugin discovers tools in the current session and keeps native permission checks in place.
-- [Download 1.1.0 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.0) · [Compatibility](docs/COMPATIBILITY.md)
+- **1.1.1** adds support for DSH `0.3.0-rc.2`. The Rust/WASM core, UI, tools and data formats are unchanged from 1.1.0.
+- One package supports DeepSeek Harness `0.2.2-rc.5`, `0.3.0-rc.1` and `0.3.0-rc.2`. The plugin discovers tools in the current session and keeps native permission checks in place.
+- [Download 1.1.1 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.1) · [Compatibility](docs/COMPATIBILITY.md)
 
 ## What you get
 

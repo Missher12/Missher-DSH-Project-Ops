@@ -50,7 +50,7 @@ export const ALLOWED_ENTRY = /^package\/(?:lib\/project-ops\.wasm|lib\/(?:(?:cli
  * [major, minor, patch] tuple also carries a prerelease. Evidence and the
  * inclusion matrix live in scripts/check-peer-ranges.mjs.
  */
-export const DSH_PEER_RANGE = '>=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1'
+export const DSH_PEER_RANGE = '>=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2'
 
 /** Cordis range covering the 4.0.4 and 4.0.5 release lines. */
 export const CORDIS_PEER_RANGE = '^4.0.4 || ^4.0.5-alpha.1'
@@ -76,7 +76,7 @@ export function assertPackageManifest(manifest) {
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(manifest.peerDependencies['@deepseek-ai/cordis'], CORDIS_PEER_RANGE)
   assertBoundedRange(manifest.peerDependencies['@deepseek-ai/cordis'], '@deepseek-ai/cordis')
-  for (const name of ['agent', 'fs', 'jobs', 'llm', 'tools', 'util-values']) {
+  for (const name of ['agent', 'fs', 'jobs', 'llm', 'tools', 'util-values', 'session-projection']) {
     assert.equal(manifest.peerDependencies[`@deepseek-ai/dsh-${name}`], DSH_PEER_RANGE)
     assertBoundedRange(manifest.peerDependencies[`@deepseek-ai/dsh-${name}`], `@deepseek-ai/dsh-${name}`)
   }

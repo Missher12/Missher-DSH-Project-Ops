@@ -1,6 +1,6 @@
 {
   "name": "@missher/dsh-project-ops",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "会话文件分类与项目方案",
   "private": false,
   "type": "module",
@@ -83,14 +83,14 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.4 || ^4.0.5-alpha.1",
-    "@deepseek-ai/dsh-agent": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1",
-    "@deepseek-ai/dsh-fs": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1",
-    "@deepseek-ai/dsh-jobs": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1",
-    "@deepseek-ai/dsh-llm": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1",
-    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1",
-    "@deepseek-ai/dsh-util-values": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1",
+    "@deepseek-ai/dsh-agent": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2",
+    "@deepseek-ai/dsh-fs": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2",
+    "@deepseek-ai/dsh-jobs": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2",
+    "@deepseek-ai/dsh-llm": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2",
+    "@deepseek-ai/dsh-util-values": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2",
     "react": "^18.2.0",
-    "@deepseek-ai/dsh-session-projection": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1"
+    "@deepseek-ai/dsh-session-projection": ">=0.2.0-rc.2 <0.3.0-0 || ^0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {

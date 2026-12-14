@@ -1,3 +1,25 @@
+# Project Ops 1.1.1 · 2026-12-15
+
+修复 DeepSeek Harness `0.3.0-rc.2` 安装时因 7 项依赖未声明兼容而拒绝加载的问题。同一个包继续支持 `0.3.0-rc.1` 和 `0.2.2-rc.5`，无需添加版本豁免。
+
+10 个运行文件与 1.1.0 逐字节一致。保留 Rust/WASM 核心、会话顶部的 Project 入口、窄栏图标、文件分类、方案、搜索、自动交付和原生预览。无需安装 Rust。
+
+## 安装与更新
+
+下载 [安装包](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.1/missher-dsh-project-ops-1.1.1.tgz) 和 [SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.1/SHA256SUMS)。核对摘要后，在 DSH 插件管理器里选择本地包。已安装的用户直接更新同名插件，保留原实例。[安装说明](https://github.com/Missher12/Missher-DSH-Project-Ops/blob/v1.1.1/INSTALL.md)
+
+```text
+c471c99de8021b43ff209eab2fa4d88669150c420f30e78f874cd08cbf970c67  missher-dsh-project-ops-1.1.1.tgz
+```
+
+## 验证范围
+
+- Intel Mac 上三个官方 DSH 版本分别通过安装、9 个工具注册、18 项行为检查和卸载验证。
+- `0.3.0-rc.1` 与 `0.3.0-rc.2` 的 Web 端各完成 10 次真实工具调用。验证了 Python 与 Shell 生成文件的自动交付、文件分类、方案、搜索、宽窄入口和原生表格预览。测试使用本地固定模型提供调用参数。
+- 231 项插件测试、7 项 Rust 测试和 TypeScript 检查通过。Windows 与 Apple Silicon 桌面端仍待真机验证。
+
+[正式发布页](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.1) · [文件校验](SHA256SUMS)
+
 # Project Ops 1.1.0 · 2026-12-14
 
 同一个安装包适用于 DeepSeek Harness `0.2.2-rc.5` 和 `0.3.0-rc.1`。本次正式发布的是 Project Ops，两版宿主均为发布候选版。

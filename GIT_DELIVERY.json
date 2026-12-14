@@ -1,10 +1,10 @@
 {
-  "version": "1.1.0",
-  "date": "2026-12-14",
+  "version": "1.1.1",
+  "date": "2026-12-15",
   "package": "@missher/dsh-project-ops",
-  "archive": "missher-dsh-project-ops-1.1.0.tgz",
-  "sha256": "3f3d96f49f4d8afaba8fa703a8889b89a6b29b7c603fa378d6a9d8971c6e79f0",
-  "bytes": 1958932,
+  "archive": "missher-dsh-project-ops-1.1.1.tgz",
+  "sha256": "c471c99de8021b43ff209eab2fa4d88669150c420f30e78f874cd08cbf970c67",
+  "bytes": 1958904,
   "runtimeFiles": {
     "lib/agent-guidance-BQFdPoGy.js": "23f337f74624d0732b6e435e8f71eeb57460b0cf7c6798f34173f80d7636a7a3",
     "lib/browser/client.js": "89d81894e340809ef36b8269e028bfe4555d95b0be8564377de26d891134a6c7",
@@ -19,6 +19,7 @@
   },
   "validation": {
     "hostProfiles": [
+      "0.3.0-rc.2",
       "0.3.0-rc.1",
       "0.2.2-rc.5"
     ],
@@ -27,9 +28,12 @@
     "checksPerHost": 18,
     "testsPassed": 231,
     "rustTestsPassed": 7,
-    "webHost": "0.3.0-rc.1",
-    "webToolResults": 10,
-    "filesDelivered": 3,
+    "webHosts": [
+      "0.3.0-rc.2",
+      "0.3.0-rc.1"
+    ],
+    "webToolResultsPerHost": 10,
+    "filesDeliveredPerHost": 3,
     "rustOperations": [
       "coverage",
       "deliveries",
@@ -40,7 +44,7 @@
       "verify"
     ],
     "model": "local scripted responses",
-    "runtimeIdenticalTo": "1.1.0-rc.2",
+    "runtimeIdenticalTo": "1.1.0",
     "unverified": [
       "Windows desktop",
       "Apple Silicon desktop",
@@ -48,7 +52,7 @@
     ]
   },
   "release": {
-    "tag": "v1.1.0",
-    "url": "https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.0"
+    "tag": "v1.1.1",
+    "url": "https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.1"
   }
 }
