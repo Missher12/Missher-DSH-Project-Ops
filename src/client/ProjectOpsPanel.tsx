@@ -13,6 +13,7 @@ import {
   IconDeliverDocRegular, IconInspectOutlineRegular, IconRefreshOutlineRegular, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { pageBounds, type PanelNavigation } from './panel-pages.ts'
 import { NS } from './locales.ts'
 import type { FileOutcome } from './file-errors.ts'
 import type { SearchEntry, SearchResult } from '../search-history.ts'
@@ -120,7 +121,7 @@ export function ProjectOpsRow({ t, task, preview, onOpen }: RowProps): ReactElem
               title={planTitle}
               onClick={() => { onOpen(task.id, 'PLAN.md') }}
             >
-              <IconChecklistOutlineRegular size={12} className={styles.actionIcon} />
+              <IconChecklistOutlineRegular size={16} className={styles.actionIcon} />
               <span>{t('view.plan')}</span>
             </button>
             <button
@@ -130,7 +131,7 @@ export function ProjectOpsRow({ t, task, preview, onOpen }: RowProps): ReactElem
               title={readyTitle}
               onClick={() => { onOpen(task.id, 'READY.md') }}
             >
-              <IconDeliverDocRegular size={12} className={styles.actionIcon} />
+              <IconDeliverDocRegular size={16} className={styles.actionIcon} />
               <span>{t('view.ready')}</span>
             </button>
           </span>
@@ -147,6 +148,7 @@ export interface PanelProps {
   /** Unique CSS anchor name shared with the trigger. */
   anchorName?: string | undefined
   panelRef: RefObject<HTMLElement>
+  navigation?: PanelNavigation
   /** Read result, absent until the first read settles. */
   result: TaskListResult | undefined
   /** Read failure detail, absent when the last read succeeded. */
@@ -203,7 +205,7 @@ function revealMessage(revealError: { outcome: RevealOutcome; message: string },
   return t('files.revealError', { error: revealError.message })
 }
 
-function DeliveredFileGroups({ t, files, fileError, fileBusy, openingFile, openError, onOpenFile, revealing, revealError, onRevealFile, category = 'all', availability }: PanelProps): ReactElement | null {
+function DeliveredFileGroups({ t, files, allFiles, fileError, fileBusy, openingFile, openError, onOpenFile, revealing, revealError, onRevealFile, category = 'all', availability, navigation }: PanelProps & { allFiles: FilesResult | undefined }): ReactElement | null {
   if (category === 'plans' || category === 'search') return null
   if (files?.unavailable) return <div className={styles.notice}>{t('files.unavailable')}</div>
   // A background read keeps the last successful rows mounted, so their DOM
@@ -218,14 +220,14 @@ function DeliveredFileGroups({ t, files, fileError, fileBusy, openingFile, openE
   // the delivery note live in the name's tooltip. A directory line is added only
   // where two rows would otherwise share one visible name.
   const occurrences = new Map<string, number>()
-  for (const file of files.files) occurrences.set(baseName(file.path), (occurrences.get(baseName(file.path)) ?? 0) + 1)
+  for (const file of allFiles?.files ?? files.files) occurrences.set(baseName(file.path), (occurrences.get(baseName(file.path)) ?? 0) + 1)
   const groups = FILE_CATEGORIES.filter(kind => category === 'all' || category === kind)
     .map(kind => ({ kind, rows: files.files.filter(file => fileCategory(file.path) === kind) })).filter(group => group.rows.length)
   return <>
     {fileError ? <div className={classNames(styles.notice, styles.noticeError)} role="alert">{t('files.error', { error: fileError })}</div> : null}
     {groups.length === 0 ? <div className={styles.notice}>{t('files.empty')}</div> : null}
-    {groups.map(group => <section key={group.kind} aria-label={t(`category.${group.kind}`)}>
-      <h3 className={styles.groupTitle}>{t(`category.${group.kind}`)}</h3>
+    {groups.map(group => <section className={styles.group} key={group.kind} aria-label={t(`category.${group.kind}`)}>
+      {category === 'all' || !navigation?.page ? <h3 className={styles.groupTitle}>{t(`category.${group.kind}`)}</h3> : null}
       <ul className={styles.list}>
         {group.rows.map(file => {
           const name = baseName(file.path)
@@ -238,7 +240,7 @@ function DeliveredFileGroups({ t, files, fileError, fileBusy, openingFile, openE
                 title={title}
                 disabled={!availability.preview || openingFile === file.path || !onOpenFile}
                 onClick={() => { onOpenFile?.(file.path) }}>
-                <IconDeliverDocRegular size={14} className={styles.actionIcon} />
+                <IconDeliverDocRegular size={16} className={styles.actionIcon} />
                 <span className={styles.rowTitle}>{name}</span>
               </button>
               {onRevealFile
@@ -270,7 +272,7 @@ function DeliveredFileGroups({ t, files, fileError, fileBusy, openingFile, openE
 function UnavailableNotice({ text, detail }: { text: string; detail: string }): ReactElement {
   return (
     <div className={styles.notice} role="status" title={detail}>
-      <IconInspectOutlineRegular size={14} />
+      <IconInspectOutlineRegular size={16} />
       <span>{text}</span>
     </div>
   )
@@ -282,7 +284,7 @@ function UnavailableNotice({ text, detail }: { text: string; detail: string }): 
  * delivered-file preview and reveal actions; web sources are plain http(s)
  * links, and a failed call is shown as a failure without any invented hits.
  */
-function SearchHistoryView(props: PanelProps): ReactElement | null {
+function SearchHistoryView(props: PanelProps & { original: SearchEntry | undefined }): ReactElement | null {
   const { t, searches, searchError, searchBusy, category, availability, openingFile, openError, onOpenFile, revealing, revealError, onRevealFile } = props
   if (category !== 'search') return null
   if (!searches) {
@@ -300,7 +302,7 @@ function SearchHistoryView(props: PanelProps): ReactElement | null {
     // longer hides the 9th+ file behind a non-interactive cap. Duplicate names
     // show their directory, as the delivered-file list does.
     const occurrences = new Map<string, number>()
-    for (const path of entry.files) occurrences.set(baseName(path), (occurrences.get(baseName(path)) ?? 0) + 1)
+    for (const path of props.original?.files ?? entry.files) occurrences.set(baseName(path), (occurrences.get(baseName(path)) ?? 0) + 1)
     return <>
       {entry.files.map(path => <div key={path}>
         <div className={styles.fileHead}>
@@ -308,7 +310,7 @@ function SearchHistoryView(props: PanelProps): ReactElement | null {
             title={path}
             disabled={!availability.preview || openingFile === path || !onOpenFile}
             onClick={() => { onOpenFile?.(path) }}>
-            <IconDeliverDocRegular size={14} className={styles.actionIcon} />
+            <IconDeliverDocRegular size={16} className={styles.actionIcon} />
             <span className={styles.rowTitle}>{baseName(path)}</span>
           </button>
           {onRevealFile
@@ -339,14 +341,14 @@ function SearchHistoryView(props: PanelProps): ReactElement | null {
     if (entry.sources.length === 0) return null
     return <>
       {entry.sources.map(source => <div key={source.url} className={styles.fileHead}>
-        <a className={styles.fileButton} href={source.url} target="_blank" rel="noreferrer noopener" title={source.url}>{source.title}</a>
+        <a className={styles.fileButton} href={source.url} target="_blank" rel="noreferrer noopener" title={source.url}><span className={styles.rowTitle}>{source.title}</span></a>
       </div>)}
     </>
   }
   const row = (entry: SearchEntry): ReactElement => <li key={entry.callId} className={styles.row}>
     <div className={styles.rowMain}>
       <div className={styles.fileHead}>
-        <span className={styles.rowTitle} title={entry.query}>{entry.query}</span>
+        <span className={styles.hitTitle} title={entry.query}>{entry.query}</span>
       </div>
       <span className={styles.filePath}>{t(`search.mode.${entry.mode}`)}</span>
       {entry.error !== undefined
@@ -354,11 +356,13 @@ function SearchHistoryView(props: PanelProps): ReactElement | null {
         : null}
       {entry.opened !== undefined
         ? <div className={styles.fileHead}>
-          <a className={styles.fileButton} href={entry.opened} target="_blank" rel="noreferrer noopener" title={entry.opened}>{entry.opened}</a>
+          <a className={styles.fileButton} href={entry.opened} target="_blank" rel="noreferrer noopener" title={entry.opened}><span className={styles.rowTitle}>{entry.opened}</span></a>
         </div>
         : null}
-      {fileHits(entry)}
-      {sourceHits(entry)}
+      {props.navigation && !props.original && entry.files.length + entry.sources.length > 1
+        ? <Drill label={t('list.hits')} count={entry.files.length + entry.sources.length}
+            focusKey={'hit-' + entry.callId} onClick={() => props.navigation?.enter(entry.callId)} />
+        : <>{fileHits(entry)}{sourceHits(entry)}</>}
       {entry.truncated && entry.mode !== 'web_fetch'
         ? <span className={styles.notice}>{t('search.incomplete', { total: entry.total })}</span>
         : null}
@@ -376,13 +380,13 @@ function SearchHistoryView(props: PanelProps): ReactElement | null {
     {searches.truncated ? <div className={styles.notice}>{t('search.historyTruncated')}</div> : null}
     {entries.length === 0 ? <div className={styles.notice}>{t('search.empty')}</div> : null}
     {queries.length > 0
-      ? <section aria-label={t('search.section')}>
-        <h3 className={styles.groupTitle}>{t('search.section')}</h3>
+      ? <section className={styles.group} aria-label={t('search.section')}>
+        {opened.length > 0 || !props.navigation?.page ? <h3 className={styles.groupTitle}>{t('search.section')}</h3> : null}
         <ul className={styles.list}>{queries.map(row)}</ul>
       </section>
       : null}
     {opened.length > 0
-      ? <section aria-label={t('search.openedSection')}>
+      ? <section className={styles.group} aria-label={t('search.openedSection')}>
         <h3 className={styles.groupTitle}>{t('search.openedSection')}</h3>
         <ul className={styles.list}>{opened.map(row)}</ul>
       </section>
@@ -390,21 +394,74 @@ function SearchHistoryView(props: PanelProps): ReactElement | null {
   </>
 }
 
-/**
- * The panel surface: compact title line with refresh/close, one short read-only
- * hint, then the loading, empty, error, truncated or task-list body.
- * @param props - locale, placement, read state and the panel actions.
- * @returns the portaled panel, or `null` while closed.
- */
+function Arrow({ back = false }: { back?: boolean }): ReactElement {
+  return <svg className={styles.arrow} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <path d={back ? 'M10 3.5L5.5 8 10 12.5' : 'M6 3.5L10.5 8 6 12.5'}
+      fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+}
+
+function Drill({ label, count, focusKey, onClick }: {
+  label: string; count: number; focusKey: string; onClick: () => void
+}): ReactElement {
+  return <div className={styles.drillBox}>
+    <button type="button" className={styles.drill} data-po-focus={focusKey} onClick={onClick}>
+      {label}<span>{count}</span><Arrow />
+    </button>
+  </div>
+}
+
+/** Keep the order of the rendered groups when a page crosses group boundaries. */
+function panelView(props: PanelProps) {
+  const { navigation, category = 'all' } = props
+  const { callId, query = '' } = navigation?.page ?? {}
+  const term = query.trim().toLowerCase()
+  const matches = (value?: string) => !term || Boolean(value?.toLowerCase().includes(term))
+  const plans = category === 'all' || category === 'plans'
+  const tasks = plans && props.availability.list && props.error === undefined ? props.result?.tasks ?? [] : []
+  const files = !props.files?.unavailable ? props.files?.files ?? [] : []
+  const grouped = FILE_CATEGORIES.filter(kind => category === 'all' || category === kind)
+    .flatMap(kind => files.filter(file => fileCategory(file.path) === kind))
+  const history = category === 'search' && !props.searches?.unavailable ? props.searches?.searches ?? [] : []
+  const hit = callId === undefined ? undefined : history.find(entry => entry.callId === callId)
+  const opened = (entry: SearchEntry) => entry.mode === 'web_fetch' && entry.error === undefined && entry.opened !== undefined
+  const queries = callId === undefined ? [...history.filter(entry => !opened(entry)), ...history.filter(opened)] : []
+  const items = grouped.filter(file => matches(file.path) || matches(file.description))
+  const links = tasks.filter(task => matches(task.title) || matches(task.id))
+  const searches = queries.filter(entry => matches(entry.query) || matches(entry.opened)
+    || entry.files.some(matches) || entry.sources.some(source => matches(source.title) || matches(source.url)))
+  const paths = hit?.files.filter(matches) ?? []
+  const sources = hit?.sources.filter(source => matches(source.title) || matches(source.url)) ?? []
+  const total = hit ? hit.files.length + hit.sources.length : grouped.length + tasks.length + history.length
+  const count = hit ? paths.length + sources.length : items.length + links.length + searches.length
+  const bounds = pageBounds(count, navigation)
+  const slice = <T,>(rows: T[], offset = 0) => rows.slice(Math.max(0, bounds.start - offset), Math.max(0, bounds.end - offset))
+  const pageFiles = slice(items)
+  const pageTasks = slice(links, items.length)
+  const pageHistory = hit ? [{ ...hit, files: slice(paths), sources: slice(sources, paths.length) }] : slice(searches)
+  return {
+    ...bounds, count, total, hit, expired: callId !== undefined && !hit,
+    noMatch: Boolean(term) && count === 0,
+    showPlans: plans && (pageTasks.length > 0 || (!term && tasks.length === 0)),
+    showFiles: pageFiles.length > 0 || (!term && grouped.length === 0),
+    files: props.files && { ...props.files, files: pageFiles },
+    searches: props.searches && { ...props.searches, searches: pageHistory },
+    result: props.result && { ...props.result, tasks: pageTasks },
+  }
+}
+
+/** Flat category overview, with secondary pages for longer lists and search results. */
 export function ProjectOpsPanel(props: PanelProps): ReactElement | null {
-  const { t, open, anchorName, panelRef, result, error, busy, availability, onRefresh, onClose, onOpen } = props
+  const { t, open, anchorName, panelRef, navigation, error, busy, availability, onRefresh, onClose, onOpen } = props
   if (!open) return null
   const preview = { available: availability.preview, reason: availability.previewReason ?? t('unavailable.preview') }
   const category = props.category ?? 'all'
-  const showPlans = category === 'all' || category === 'plans'
-  const count = category === 'search'
-    ? (props.searches?.searches.length ?? 0)
-    : (result?.tasks.length ?? 0) + (props.files?.files.length ?? 0)
+  const view = panelView(props)
+  const { result, count } = view
+  const page = navigation?.page
+  const hasFiles = props.files && !props.files.unavailable
+  const hasCount = category === 'search' ? props.searches && !props.searches.unavailable
+    : category === 'plans' ? props.result : category === 'all' ? props.result || hasFiles : hasFiles
   return (
     <section
       ref={panelRef}
@@ -415,82 +472,106 @@ export function ProjectOpsPanel(props: PanelProps): ReactElement | null {
       tabIndex={-1}
       aria-busy={busy || Boolean(props.fileBusy) || (category === 'search' && Boolean(props.searchBusy))}
     >
-      <header className={styles.header}>
-        <span className={styles.headerTitle}>{t('title')}</span>
-        <span className={styles.headerCount}>
-          {category === 'search'
-            ? (props.searches !== undefined && !props.searches.unavailable ? t('count', { count }) : '')
-            : (result !== undefined || props.files !== undefined && !props.files.unavailable ? t('count', { count }) : '')}
-        </span>
-        <button
-          type="button"
-          className={styles.iconButton}
-          aria-label={t('refresh')}
-          title={t('refresh')}
-          onClick={onRefresh}
-        >
-          <IconRefreshOutlineRegular size={14} className={busy || props.fileBusy ? styles.spin : undefined} />
-        </button>
-        <button
-          type="button"
-          className={styles.iconButton}
-          aria-label={t('close')}
-          title={t('close')}
-          onClick={onClose}
-        >
-          <IconCloseOutlineRegular size={14} />
-        </button>
-      </header>
-      {props.onCategory ? <nav className={styles.categories} aria-label={t('categories')}>
-        {(['all', 'plans', 'search', ...FILE_CATEGORIES] as const).map(kind => <button key={kind} type="button" className={styles.action}
-          aria-pressed={category === kind} onClick={() => { props.onCategory?.(kind) }}>{t(`category.${kind}`)}</button>)}
-      </nav> : null}
-      {category === 'search' ? <SearchHistoryView {...props} /> : null}
-      <DeliveredFileGroups {...props} />
-      {showPlans ? <>
-      {props.files ? <h3 className={styles.groupTitle}>{t('category.plans')}</h3> : null}
-      {!availability.list
-        ? <UnavailableNotice text={availability.listReason ?? t('unavailable.list')} detail={t('unavailable.listDetail')} />
-        : null}
-      {availability.list && error !== undefined
-        ? (
-          <div className={classNames(styles.notice, styles.noticeError)} role="alert">
-            <IconInspectOutlineRegular size={14} />
-            <span>{t('errorDetail', { error })}</span>
-            <button type="button" className={classNames(styles.action, styles.noticeAction)} onClick={onRefresh}>{t('retry')}</button>
-          </div>
-        )
-        : null}
-      {availability.list && error === undefined && result === undefined
-        ? (
-          <div className={styles.skeleton} role="status" aria-label={t('loading')}>
-            <span className={classNames(styles.skeletonLine, styles.skeletonLineShort)} />
-            <span className={styles.skeletonLine} />
-            <span className={classNames(styles.skeletonLine, styles.skeletonLineShort)} />
-          </div>
-        )
-        : null}
-      {availability.list && error === undefined && result !== undefined && result.tasks.length === 0
-        ? (
-          <div className={styles.notice} role="status">
-            <IconArchiveOutlineRegular size={14} />
-            <span>{t('empty')}</span>
-          </div>
-        )
-        : null}
-      {availability.list && error === undefined && result !== undefined && result.tasks.length > 0
-        ? (
-          <ul className={styles.list}>
-            {result.tasks.map(task => <ProjectOpsRow key={task.id} t={t} task={task} preview={preview} onOpen={onOpen} />)}
-          </ul>
-        )
-        : null}
-      {availability.list && error === undefined && result?.truncated === true
-        ? (
-          <div className={styles.notice}>{t('truncated')}</div>
-        )
-        : null}
-      </> : null}
+      <div className={styles.body}>
+        <header className={styles.header}>
+          <h2 className={styles.headerTitle}>{page ? t(`category.${category}`) : t('title')}</h2>
+          <span className={styles.headerCount} aria-live="polite">{hasCount && !view.expired ? t('count', { count }) : ''}</span>
+          <button
+            type="button"
+            className={styles.iconButton}
+            aria-label={t('refresh')}
+            title={t('refresh')}
+            onClick={onRefresh}
+          >
+            <IconRefreshOutlineRegular size={16} className={busy || props.fileBusy ? styles.spin : undefined} />
+          </button>
+          <button
+            type="button"
+            className={styles.iconButton}
+            aria-label={t('close')}
+            title={t('close')}
+            onClick={onClose}
+          >
+            <IconCloseOutlineRegular size={16} />
+          </button>
+        </header>
+        {page && navigation ? <>
+          <button type="button" className={styles.back} data-po-focus="back" onClick={navigation.back}>
+            <Arrow back />{t('list.back')}
+          </button>
+          {!view.expired && (view.total > 12 || page.query) ? <input className={styles.filter}
+            aria-label={t('list.filter')} placeholder={t('list.filter')} value={page.query}
+            onChange={event => navigation.filter(event.currentTarget.value)} /> : null}
+        </> : props.onCategory ? <nav className={styles.categories} aria-label={t('categories')}
+          onKeyDown={event => {
+            const offset = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+            if (!offset) return
+            const buttons = [...event.currentTarget.querySelectorAll('button')]
+            const next = buttons[(buttons.indexOf(event.target as HTMLButtonElement) + offset + buttons.length) % buttons.length]
+            event.preventDefault()
+            next?.focus()
+            next?.click()
+          }}>
+          {(['all', 'plans', 'search', ...FILE_CATEGORIES] as const).map(kind => <button key={kind} type="button" className={styles.chip}
+            aria-pressed={category === kind} onClick={() => { props.onCategory?.(kind) }}>{t(`category.${kind}`)}</button>)}
+        </nav> : null}
+        {view.expired || view.noMatch
+          ? <div className={styles.notice} role="status">{t(view.expired ? 'list.expired' : 'list.none')}</div>
+          : category === 'search' ? <SearchHistoryView {...props} searches={view.searches} original={view.hit} /> : null}
+        {view.showFiles ? <DeliveredFileGroups {...props} files={view.files} allFiles={props.files} /> : null}
+        {view.showPlans ? <section className={styles.group}>
+          {props.files && (!page || category === 'all') ? <h3 className={styles.groupTitle}>{t('category.plans')}</h3> : null}
+          {!availability.list
+            ? <UnavailableNotice text={availability.listReason ?? t('unavailable.list')} detail={t('unavailable.listDetail')} />
+            : null}
+          {availability.list && error !== undefined
+            ? (
+              <div className={classNames(styles.notice, styles.noticeError)} role="alert">
+                <IconInspectOutlineRegular size={16} />
+                <span>{t('errorDetail', { error })}</span>
+                <button type="button" className={classNames(styles.action, styles.noticeAction)} onClick={onRefresh}>{t('retry')}</button>
+              </div>
+            )
+            : null}
+          {availability.list && error === undefined && result === undefined
+            ? (
+              <div className={styles.skeleton} role="status" aria-label={t('loading')}>
+                <span className={classNames(styles.skeletonLine, styles.skeletonLineShort)} />
+                <span className={styles.skeletonLine} />
+                <span className={classNames(styles.skeletonLine, styles.skeletonLineShort)} />
+              </div>
+            )
+            : null}
+          {availability.list && error === undefined && result !== undefined && result.tasks.length === 0
+            ? (
+              <div className={styles.notice} role="status">
+                <IconArchiveOutlineRegular size={16} />
+                <span>{t('empty')}</span>
+              </div>
+            )
+            : null}
+          {availability.list && error === undefined && result !== undefined && result.tasks.length > 0
+            ? (
+              <ul className={styles.list}>
+                {result.tasks.map(task => <ProjectOpsRow key={task.id} t={t} task={task} preview={preview} onOpen={onOpen} />)}
+              </ul>
+            )
+            : null}
+          {availability.list && error === undefined && result?.truncated === true
+            ? (
+              <div className={styles.notice}>{t('truncated')}</div>
+            )
+            : null}
+        </section> : null}
+        {view.more && navigation ? <Drill label={t('list.all')} count={count} focusKey="all" onClick={() => navigation.enter()} /> : null}
+        {page && navigation && view.pages > 1 ? <div className={styles.pager}>
+          <button type="button" className={styles.action} data-po-focus="previous" disabled={view.index === 0}
+            onClick={() => navigation.select(view.index - 1, 'previous')}>{t('list.previous')}</button>
+          <span aria-live="polite">{view.index + 1} / {view.pages}</span>
+          <button type="button" className={styles.action} data-po-focus="next" disabled={view.index + 1 === view.pages}
+            onClick={() => navigation.select(view.index + 1, 'next')}>{t('list.next')}</button>
+        </div> : null}
+      </div>
     </section>
   )
 }

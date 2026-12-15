@@ -20,6 +20,7 @@ import { ProjectOpsPanel, ProjectOpsTrigger, type PanelAvailability } from './Pr
 import { FileError, type FileOutcome } from './file-errors.ts'
 import { RevealError, type RevealOutcome } from './reveal.ts'
 import { beginRead, failRead, readFor, type SessionRead } from './session-read.ts'
+import { usePanelNavigation } from './panel-pages.ts'
 import { styles } from './styles.ts'
 import type { TaskListResult } from './task-view.ts'
 import type { FilesResult, PanelCategory } from '../delivered-files.ts'
@@ -49,7 +50,7 @@ export interface Face {
 export type ProjectOpsActionProps = PropsRuntime<'conversation.session.header.actions'> & PropsLocale<'projectOps'> & Face
 
 /** Keyboard-reachable controls inside the panel, in document order. */
-const FOCUSABLE = 'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
 
 /**
  * Render the header action.
@@ -92,6 +93,7 @@ export function ProjectOpsAction({ t, surface, list, open, files, search, watchF
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLElement>(null)
+  const navigation = usePanelNavigation(panelRef, expanded, sessionId, category)
   // Unique dashed-ident per mounted action; the trigger carries it as its
   // `anchor-name` and the portaled panel as its `position-anchor`.
   const anchorName = `--po-anchor-${useId().replace(/[^A-Za-z0-9_-]/gu, '')}`
@@ -233,7 +235,9 @@ export function ProjectOpsAction({ t, surface, list, open, files, search, watchF
     const trigger = triggerRef.current
     if (event.key === 'Escape') {
       event.preventDefault()
-      close()
+      event.stopPropagation()
+      if (navigation.page) navigation.back()
+      else close()
       return
     }
     const panel = panelRef.current
@@ -245,7 +249,7 @@ export function ProjectOpsAction({ t, surface, list, open, files, search, watchF
       event.preventDefault()
       focusable[0]?.focus()
     } else if (event.shiftKey ? event.target === focusable[0] : event.target === focusable.at(-1)) {
-      if (event.shiftKey) event.preventDefault()
+      event.preventDefault()
       trigger.focus()
     }
   }
@@ -266,6 +270,7 @@ export function ProjectOpsAction({ t, surface, list, open, files, search, watchF
             open
             anchorName={anchorName}
             panelRef={panelRef}
+            navigation={navigation}
             result={result}
             error={error}
             busy={busy}

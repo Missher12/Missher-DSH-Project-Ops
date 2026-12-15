@@ -482,3 +482,59 @@ test('a session query row shows the query and its in-session result label, never
   expect(text(tree)).toContain('结果见会话')
   expect(text(tree)).not.toContain('无命中')
 })
+
+const browseBase = {
+  t, open: true, panelRef: { current: null }, busy: false, availability: AVAILABLE,
+  onRefresh: () => {}, onClose: () => {}, onOpen: () => {}, onCategory: () => {},
+  error: undefined, result: { tasks: [task()], truncated: false },
+  files: { files: ['/a/book.docx', '/b/table.csv', '/c/table.csv', '/d/p.pdf', '/e/text.txt']
+    .map(path => ({ path, updatedAt: 1 })), truncated: false },
+}
+function browse(page?: { index: number; query: string; callId?: string }, limit = 5) {
+  return { page, limit, back: () => {}, enter: () => {}, select: () => {}, filter: () => {} }
+}
+
+test('the count follows the selected category, and the overview drills into the full mixed list', () => {
+  const overview = ProjectOpsPanel({ ...browseBase, navigation: browse() })
+  expect(text(overview)).toContain('6 项')
+  expect(withClass(overview, styles.row)).toHaveLength(3)
+  expect(withClass(overview, styles.drill)).toHaveLength(1)
+  for (const [category, count] of [['word', 1], ['excel', 2], ['image', 0], ['plans', 1]] as const) {
+    const panel = ProjectOpsPanel({ ...browseBase, category, navigation: browse() })
+    expect(text(panel)).toContain(String(count) + ' 项')
+    expect(withClass(panel, styles.row)).toHaveLength(count)
+  }
+})
+
+test('pages cross group boundaries without false empty states and retain duplicate parent paths', () => {
+  const render = (index: number, query = '') => ProjectOpsPanel({
+    ...browseBase, navigation: browse({ index, query }, 2),
+  })
+  expect(text(render(0))).toContain('/b')
+  expect(text(render(1))).toContain('/c')
+  expect(text(render(0))).not.toContain('暂无开发任务')
+  expect(text(render(2))).toContain('DSH 原生风格界面修订')
+  expect(withClass(render(2), styles.row)).toHaveLength(2)
+  expect(withClass(render(23, 'TABLE'), styles.row)).toHaveLength(2)
+  expect(text(render(2, 'unknown'))).toContain('没有匹配项')
+  expect(withClass(render(2, 'unknown'), styles.row)).toHaveLength(0)
+  expect(withClass(render(2, 'DSH'), styles.fileButton)).toHaveLength(0)
+})
+
+test('local and web hits are reachable across pages, including the last item and a removed search', () => {
+  const entry = { callId: 'q', query: 'table', mode: 'glob' as const, time: 1, total: 14, truncated: false,
+    files: Array.from({ length: 13 }, (_, i) => '/f/' + i + '.txt'),
+    sources: [{ title: 'Docs', url: 'https://example.com' }] }
+  const base = { ...browseBase, category: 'search' as const, searches: { searches: [entry], truncated: false } }
+  const overview = ProjectOpsPanel({ ...base, navigation: browse() })
+  expect(withClass(overview, styles.drill)).toHaveLength(1)
+  expect(withClass(overview, styles.fileButton)).toHaveLength(0)
+  const last = ProjectOpsPanel({ ...base, navigation: browse({ index: 2, callId: 'q', query: '' }) })
+  expect(withClass(last, styles.filter)).toHaveLength(1)
+  expect(withClass(last, styles.fileButton)).toHaveLength(4)
+  expect(text(last)).toContain('12.txt')
+  expect(text(last)).toContain('Docs')
+  const expired = ProjectOpsPanel({ ...base, navigation: browse({ index: 2, callId: 'gone', query: '' }) })
+  expect(text(expired)).toContain('此搜索已不在记录中')
+  expect(withClass(expired, styles.back)).toHaveLength(1)
+})

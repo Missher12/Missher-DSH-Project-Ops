@@ -41,3 +41,15 @@ test('the sheet declares no color of its own, so both themes follow the Host', (
   expect(sheet).not.toMatch(/\b(?:rgb|hsl|oklch|color)\(/u)
   expect(sheet).not.toMatch(/:\s*(?:white|black|gray|grey|red|green|amber)\b/u)
 })
+
+test('the portaled panel is flat and paged without an inner scroll area', () => {
+  expect(sheet).not.toMatch(/gradient\(|backdrop-filter|box-shadow|::-webkit-scrollbar|scrollbar-width/iu)
+  expect(sheet).not.toMatch(/overflow[^:;{}]*:[^;}]*\b(?:auto|scroll)\b/iu)
+  expect(sheet).toMatch(/\.po-categories\s*\{[^}]*flex-wrap:\s*wrap/u)
+  expect(sheet).toContain('prefers-reduced-motion: reduce')
+})
+
+test('category capsules and the painted dot opt out of the host superellipse', () => {
+  expect(sheet).toMatch(/\.po-chip\s*\{[^}]*border-radius:\s*var\(--r-pill\);[^}]*corner-shape:\s*round/u)
+  expect(sheet).toMatch(/\.po-row-dot::after\s*\{[^}]*corner-shape:\s*round/u)
+})

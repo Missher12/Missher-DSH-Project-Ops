@@ -1,5 +1,9 @@
 # Project Ops
 
+**已支持最新版 DSH（0.3.0-rc.2）** · [中文说明](README.zh.md)
+
+**Project Ops 1.1.2 supports DSH 0.3.0-rc.2**, the latest DSH prerelease as of December 15, 2026.
+
 ![Project Ops · 项目工作区（品牌插画）](docs/images/cover-v2.png)
 
 Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It puts one entry in the session header: browse the files this conversation registered next to the project's development plans, open a file in the Host's native right-sidebar preview, or reveal it in Finder and hand the actual file to someone by copy or drag-and-drop.
@@ -8,15 +12,17 @@ Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It pu
 
 ## Current state
 
-- **1.1.1** adds support for DSH `0.3.0-rc.2`. The Rust/WASM core, UI, tools and data formats are unchanged from 1.1.0.
+- **Project Ops 1.1.2** shows Project in a wide header and a three-line icon in a narrow one. Category buttons wrap, and the count follows your selection.
+- Browse long lists by page and filter lists of more than 12 items by keyword. The tool interfaces, file delivery logic and Rust/WASM core are unchanged from 1.1.1.
+- Tested on an Intel Mac in an isolated DSH 0.3.0-rc.2 Web host with a local scripted model, including installation, tool calls and CSV preview. Desktop testing on Windows and Apple Silicon and testing with a live model are pending.
 - One package supports DeepSeek Harness `0.2.2-rc.5`, `0.3.0-rc.1` and `0.3.0-rc.2`. The plugin discovers tools in the current session and keeps native permission checks in place.
-- [Download 1.1.1 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.1) · [Compatibility](docs/COMPATIBILITY.md)
+- [Download 1.1.2 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.2) · [Compatibility](docs/COMPATIBILITY.md)
 
 ## What you get
 
 - **Session files**: the files this conversation registered — native `present` deliveries plus successful `write`, `edit` and `str_replace_editor` changes. The list comes from session history and may keep entries later moved or deleted; text listed in an `artifacts[]` report is not a file record.
 - **Automatic delivery.** When you request files without naming a destination, DSH gets a folder for the turn under `.artifacts/project-ops/`. On normal completion, final files directly in that folder appear in the chat and Project Ops, including Python and shell outputs. Temporary files, hidden files and symlinks are skipped. For a destination you specify, DSH uses the native `present` tool.
-- **Categories**: All, Plans, Word, Excel, PPT, PDF, Images, Media, Other, chosen by real extension; `plan.docx` is a Word file, never a development plan.
+- **Categories**: All, Plans, Search, Word, Excel, PPT, PDF, Images, Media, Other, chosen by real extension; `plan.docx` is a Word file, never a development plan.
 - **Native preview**: clicking a file name opens the Host's own right-sidebar file preview; whether content is rendered depends on the Host's support for that format.
 - **Show in folder**: reveals and selects the file in Finder so you can copy the file itself or drag it into a chat window — not just copy its path.
 - **Development plans**: the same panel lists this project's `docs/tasks` tasks and their "Plan / Delivery record" document entries.
@@ -27,7 +33,8 @@ Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It pu
 2. Open a session and click **Project** or the three-line icon in the header.
 3. Filter by category; click a **file name** to open the native preview.
 4. Click **Show in folder** on the same row: Finder opens with the file selected; copy or drag it from there.
-5. Switch to the Plans area to open PLAN / delivery records. `Escape` closes the panel; `Tab` moves inside it.
+5. Open Plans for the project plan and delivery record. Use **View all** or **View results** to browse a longer list.
+6. Press `Tab` to move focus and the left or right arrow to switch categories. `Esc` returns one level and closes the panel from the overview.
 
 ## Categories and file sources
 

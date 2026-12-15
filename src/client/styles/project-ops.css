@@ -1,425 +1,274 @@
-/*
- * Project Ops session-header panel.
- *
- * Theme tokens below are defined by the official theme of the target Host
- * (`@deepseek-ai/dsh-client-ui-theme`, 0.2.1-alpha.2); none is a token that
- * only exists in unpublished sources. Light and dark themes are inherited
- * automatically, so this file declares no color of its own.
- *
- * Class names are namespaced (`po-`) because the sheet is injected globally:
- * the closure-factory channel delivers CSS as text, not through a CSS-Modules
- * class map.
- */
-
-/* Header action seat: in flow, never a zero-size overlay. */
-.po-root {
-  display: inline-flex;
-  min-width: 0;
-}
-
-/* Use the compact entry until the Host title row provides enough space. */
-.po-trigger {
-  display: inline-flex;
-  anchor-name: var(--po-anchor-name);
-  flex: none;
-  box-sizing: border-box;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--dsw-radius-sm);
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+/* The header and its portaled dialog inherit from different host nodes. */
+.po-root,
+.po-menu {
+  --sz-16: 16px;
+  --sz-24: 24px;
+  --sz-32: 32px;
+  --sz-40: 40px;
+  --sp-0: 0px;
+  --sp-4: 4px;
+  --sp-8: 8px;
+  --sp-12: 12px;
+  --sp-16: 16px;
+  --sp-24: 24px;
+  --sp-32: 32px;
+  --r-dialog: 24px;
+  --r-ctl: 8px;
+  --r-pill: 999px;
+  --r-group: 16px;
+  --r-group-row: max(0px, calc(var(--r-group) - var(--sp-4)));
+  --lh-label: 24px;
+  --ico-first-label: calc((var(--lh-label) - var(--sz-16)) / 2);
   font-family: var(--dsw-font-family);
-  font-size: var(--dsw-font-xxs-12-font-size);
-  line-height: var(--dsw-font-xxs-12-line-height);
-  cursor: pointer;
-}
-
-.po-trigger:hover,
-.po-trigger:focus-visible {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-secondary);
-}
-
-.po-trigger[aria-expanded='true'] {
+  font-size: 13px;
+  line-height: 20px;
   color: var(--dsw-alias-label-primary);
 }
 
-.po-trigger-icon {
+.po-root { display: inline-flex; min-width: 0; }
+.po-trigger,
+.po-menu :is(button, a, input) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  min-width: 0;
+  min-height: var(--sz-32);
+  padding: 0 var(--sp-8);
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.po-trigger {
+  anchor-name: var(--po-anchor-name);
   flex: none;
+  width: var(--sz-32);
+  height: var(--sz-32);
 }
-
-.po-trigger-label {
-  display: none;
-  white-space: nowrap;
-}
-
-/* DSH makes the title row an inline-size container. Opening either sidebar
-   can change the available width without resizing the application window. */
+.po-trigger-icon { flex: none; }
+.po-trigger-label { display: none; white-space: nowrap; }
 @container (width > 640px) {
-  .po-trigger {
-    width: auto;
-    padding-inline: 6px;
-  }
-
-  .po-trigger-icon {
-    display: none;
-  }
-
-  .po-trigger-label {
-    display: inline;
-  }
+  .po-trigger { width: auto; }
+  .po-trigger-icon { display: none; }
+  .po-trigger-label { display: inline; }
 }
 
-/*
- * Panel: portaled to the document body and placed by CSS anchor positioning
- * against the trigger's `anchor-name`, so no JavaScript geometry hook is needed.
- * Flip when there is room on the other side of the trigger. When neither
- * side fits, put the whole panel inside the viewport while keeping it below
- * the trigger. The z-index sits above the right sidebar (at most 40) and
- * below modal overlays (1000), matching the official header popovers.
- */
-.po-menu { position: fixed; position-anchor: var(--po-anchor-name); top: calc(anchor(bottom) + 5px); left: anchor(left); right: auto; position-try-fallbacks: flip-inline, flip-block, --po-fit-viewport-right; z-index: 100; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; width: 440px; max-width: min(460px, calc(100vw - 24px)); max-height: min(520px, calc(100vh - 140px)); padding: 8px; overflow: hidden auto; border: 0; border-radius: 10px; background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); color: var(--dsw-alias-label-primary); font-family: var(--dsw-font-family); font-size: var(--dsw-font-xxs-12-font-size); line-height: var(--dsw-font-xxs-12-line-height); box-shadow: var(--dsw-elevation-prominent); --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); }
+.po-trigger:hover,
+.po-trigger[aria-expanded='true'],
+.po-menu :is(button:enabled, a):hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+.po-trigger:focus-visible,
+.po-menu :is(button, a, input):focus-visible {
+  outline: 2px solid var(--dsw-alias-label-primary);
+  outline-offset: -2px;
+}
+.po-menu button:disabled { color: var(--dsw-alias-label-tertiary); cursor: default; }
 
+.po-menu {
+  position: fixed;
+  position-anchor: var(--po-anchor-name);
+  top: calc(anchor(bottom) + var(--sp-8));
+  left: anchor(left);
+  right: auto;
+  position-try-fallbacks: flip-inline, flip-block, --po-fit-viewport-right, --po-fit-screen;
+  z-index: 100;
+  box-sizing: border-box;
+  width: 496px;
+  max-width: calc(100vw - var(--sp-24));
+  padding: var(--sp-16);
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--r-dialog);
+  background: var(--dsw-alias-bg-layer-1);
+}
 @position-try --po-fit-viewport-right {
   left: auto;
   right: 12px;
 }
-
-.po-menu:focus {
-  outline: none;
+@position-try --po-fit-screen {
+  left: auto;
+  right: 12px;
+  top: 8px;
 }
 
-/* Compact title line with the two panel actions on the trailing edge. */
-.po-header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 6px 10px;
-}
-
-.po-header-title { flex: none; color: var(--dsw-alias-label-primary); font-size: 15px; font-weight: 600; line-height: 22px; }
-
-.po-header-count {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: var(--dsw-font-xxxs-11-font-size);
-  line-height: 16px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.po-icon-button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--dsw-radius-xs);
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary);
-  cursor: pointer;
-}
-
-.po-icon-button:hover,
-.po-icon-button:focus-visible {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-secondary);
-}
-
-.po-icon-button:active {
-  background: var(--dsw-alias-interactive-bg-active);
-}
-
-.po-icon-button:disabled {
-  color: var(--dsw-alias-label-dimmed);
-  cursor: default;
-}
-
-.po-icon-button:disabled:hover {
-  background: transparent;
-}
-
-/* The refresh affordance while a read is in flight. */
-.po-spin {
-  animation: po-spin 900ms linear infinite;
-}
-
-@keyframes po-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* Light footer line; the list stays the panel's main content. */
-.po-footer {
-  flex: none;
-  margin: 3px 8px 5px;
-  color: var(--dsw-alias-label-caption);
-  font-size: var(--dsw-font-xxxs-11-font-size);
-  line-height: 16px;
-}
-
-/* Loading / empty / error / truncated states share one geometry. */
-.po-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 8px;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: var(--dsw-font-xxxs-11-font-size);
-  line-height: 17px;
-}
-
-.po-notice-error {
-  color: var(--dsw-alias-state-error-primary);
-}
-
-.po-notice-action {
-  flex: none;
-}
-
+.po-body,
+.po-group,
+.po-row-main,
 .po-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px;
+  min-width: 0;
 }
-
-.po-skeleton-line {
-  height: 10px;
-  border-radius: var(--dsw-radius-xs);
-  background: var(--dsw-alias-bg-skeleton);
-}
-
-.po-skeleton-line-short {
-  width: 45%;
-}
-
-.po-list {
+.po-body { gap: var(--sp-16); }
+.po-header,
+.po-categories,
+.po-file-head,
+.po-row-meta,
+.po-row-actions,
+.po-pager {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  gap: var(--sp-8);
+}
+.po-header-title {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/*
- * Task card: heading line first, then a metadata line carrying the short status
- * and the two lightweight document entries. The hover wash rides the whole card
- * so the trailing entries stay inside it.
- */
-.po-row {
-  display: flex;
-  box-sizing: border-box;
-  padding: 9px 8px;
-  border-radius: var(--dsw-radius-sm);
-}
-
-.po-row:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.po-row-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-/* Task heading: 13px medium, up to two lines, full text kept in the title. */
-.po-row-title {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--dsw-alias-label-primary);
-  font-size: var(--dsw-font-xs-13-font-size);
-  font-weight: var(--dsw-font-xs-strong-13-font-weight);
-  line-height: var(--dsw-font-xs-strong-13-line-height);
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-/* Directory id fallback when no readable title identified the task. */
-.po-row-id {
-  color: var(--dsw-alias-label-secondary);
-  font-size: var(--dsw-font-xxs-12-font-size);
-  line-height: var(--dsw-font-xxs-12-line-height);
-  overflow-wrap: anywhere;
-}
-
-.po-row-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.po-row-dot {
-  flex: none;
-}
-
-/* Readable secondary status, not a near-transparent caption. */
-.po-row-status {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--dsw-alias-label-secondary);
-  font-size: var(--dsw-font-xxs-12-font-size);
-  line-height: 18px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.po-row-actions {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  margin-left: auto;
-}
-
-/*
- * Document entries: an icon plus a label, borderless until hover. Disabled means
- * "this document was never generated" or "this Host has no native preview": no
- * hover, dimmed label, reason in the tooltip.
- */
-.po-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 22px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--dsw-radius-xs);
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary);
-  font-family: inherit;
-  font-size: var(--dsw-font-xxxs-11-font-size);
-  line-height: 16px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.po-action-icon {
-  flex: none;
-}
-
-.po-action:hover:not(:disabled),
-.po-action:focus-visible:not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-
-.po-action:disabled {
-  color: var(--dsw-alias-label-dimmed);
-  cursor: default;
-}
-
-.po-categories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  padding: 4px 8px 6px;
-}
-
-.po-categories [aria-pressed='true'] {
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.po-group-title {
-  margin: 8px 8px 2px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: var(--dsw-font-xxs-12-font-size);
+  font-size: 20px;
+  line-height: var(--sz-32);
   font-weight: 600;
 }
-
-/* File row heading: the name keeps the native preview and the compact
-   "open location" action sits beside it without widening the row. */
-.po-file-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.po-file-button {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--dsw-radius-xs);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.po-file-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-/* Tertiary text action: one line, no default button bevel; the native
-   file-manager handoff happens through the Host Remote, never a shell string. */
-.po-file-reveal {
-  flex: none;
-  padding: 2px 6px;
-  border: 0;
-  border-radius: var(--dsw-radius-xs);
-  background: transparent;
+.po-header-count,
+.po-file-path,
+.po-row-status,
+.po-notice {
+  font-size: 12px;
+  line-height: 16px;
   color: var(--dsw-alias-label-tertiary);
-  font-family: var(--dsw-font-family);
-  font-size: var(--dsw-font-xxxs-11-font-size);
-  line-height: var(--dsw-font-xxxs-11-line-height);
-  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.po-header-count { margin-right: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.po-icon-button { width: var(--sz-32); height: var(--sz-32); flex: none; }
+.po-spin { animation: po-rotate 1s linear infinite; }
+@keyframes po-rotate { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .po-spin { animation: none; }
 }
 
-.po-file-reveal:hover:not(:disabled),
-.po-file-reveal:focus-visible {
-  background: var(--dsw-alias-interactive-bg-hover);
+.po-categories { flex-wrap: wrap; }
+.po-menu .po-chip {
+  padding-inline: var(--sp-12);
+  height: var(--sz-32);
+  border-radius: var(--r-pill);
+  corner-shape: round;
+  white-space: nowrap;
+}
+.po-menu .po-chip[aria-pressed='true'] {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-module-platform);
+  font-weight: 500;
+}
+.po-group + .po-group { margin-top: var(--sp-8); }
+.po-group-title {
+  margin: 0 0 var(--sp-8);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
   color: var(--dsw-alias-label-secondary);
 }
-
-.po-file-reveal:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.po-file-path {
+.po-list { list-style: none; margin: 0; padding: 0; }
+.po-row { padding-block: var(--sp-12); }
+.po-row:first-child { padding-top: 0; }
+.po-row:last-child { padding-bottom: 0; }
+.po-row + .po-row { border-top: 1px solid var(--dsw-alias-border-l1); }
+.po-row-main { gap: var(--sp-4); }
+.po-row-title,
+.po-hit-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 14px;
+  line-height: var(--lh-label);
+  font-weight: 500;
+  min-width: 0;
+}
+.po-row-id { font-variant-numeric: tabular-nums; }
+.po-row-meta { flex-wrap: wrap; gap: var(--sp-4); }
+.po-row-dot { flex: none; }
+.po-menu .po-row-dot::after { corner-shape: round; }
+.po-row-status { color: var(--dsw-alias-label-secondary); }
+.po-row-actions { margin-left: auto; flex-wrap: wrap; }
+.po-menu .po-action,
+.po-menu .po-file-reveal {
+  flex: none;
+  height: var(--sz-32);
   white-space: nowrap;
+  background: var(--dsw-alias-bg-module-platform);
+}
+.po-file-head { justify-content: space-between; align-items: flex-start; }
+.po-menu .po-file-button {
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--sp-8);
+  padding: var(--sp-4) 0;
+  text-align: left;
+  color: var(--dsw-alias-label-primary);
+}
+.po-menu .po-file-button:is(button:enabled, a):hover {
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: var(--sp-4);
+}
+.po-action-icon,
+.po-arrow { flex: none; width: var(--sz-16); height: var(--sz-16); }
+.po-file-button .po-action-icon,
+.po-drill .po-arrow,
+.po-back .po-arrow { margin-top: var(--ico-first-label); }
+.po-file-path {
+  display: block;
   text-overflow: ellipsis;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: var(--dsw-font-xxxs-11-font-size);
+  white-space: nowrap;
+  overflow: hidden;
+  min-width: 0;
 }
 
-/* Narrow shells: the panel keeps the viewport margin and the rows stay legible
-   by letting the actions drop under the title instead of clipping. */
-@media (max-width: 480px) {
-  .po-menu {
-    width: calc(100vw - 24px);
-    max-width: calc(100vw - 24px);
-  }
-
-  .po-row-meta {
-    flex-wrap: wrap;
-  }
-
-  .po-row-actions {
-    margin-left: 0;
-  }
+.po-drill-box {
+  background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 45%, var(--dsw-alias-bg-layer-1));
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--r-group);
+  padding: var(--sp-4);
 }
+.po-row-main .po-drill-box { margin-top: var(--sp-4); }
+.po-menu .po-drill,
+.po-menu .po-back {
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+  line-height: var(--lh-label);
+}
+.po-menu .po-drill {
+  width: 100%;
+  min-height: var(--sz-40);
+  padding: var(--sp-8) var(--sp-12);
+  gap: var(--sp-16);
+  border-radius: var(--r-group-row);
+  font-size: 14px;
+}
+.po-drill span,
+.po-arrow,
+.po-pager { color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.po-drill span { margin-left: auto; }
+.po-menu .po-back { padding: var(--sp-4) var(--sp-8) var(--sp-4) 0; align-self: flex-start; }
+.po-menu .po-filter {
+  display: block;
+  width: 100%;
+  height: var(--sz-32);
+  border: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-primary);
+  cursor: text;
+  text-align: center;
+}
+.po-filter::placeholder { color: var(--dsw-alias-label-tertiary); }
+.po-pager { justify-content: space-between; flex-wrap: wrap; }
+.po-notice { display: flex; align-items: center; gap: var(--sp-8); }
+.po-notice svg { flex: none; }
+.po-notice-error { color: var(--dsw-alias-label-secondary); }
+.po-menu .po-notice-action { margin-left: auto; font-size: 13px; line-height: 20px; }
+.po-skeleton { gap: var(--sp-8); }
+.po-skeleton-line {
+  height: var(--sz-16);
+  background: var(--dsw-alias-bg-module-platform);
+  border-radius: var(--r-ctl);
+}
+.po-skeleton-line-short { width: 60%; }

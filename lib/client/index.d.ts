@@ -3,6 +3,14 @@ import { Context } from "@deepseek-ai/cordis";
 /** Simplified Chinese dictionary (the key-set source of truth). */
 declare const zh: {
   readonly categories: "分类";
+  readonly 'list.back': "返回";
+  readonly 'list.all': "查看全部";
+  readonly 'list.hits': "查看结果";
+  readonly 'list.filter': "筛选当前列表";
+  readonly 'list.none': "没有匹配项";
+  readonly 'list.previous': "上一页";
+  readonly 'list.next': "下一页";
+  readonly 'list.expired': "此搜索已不在记录中";
   readonly 'category.all': "全部";
   readonly 'category.plans': "方案";
   readonly 'category.word': "Word";
@@ -36,7 +44,7 @@ declare const zh: {
   readonly 'files.openError': "无法打开：{error}";
   readonly 'files.denied': "没有访问该文件的权限";
   readonly 'files.reveal': "打开位置";
-  readonly 'files.revealAria': "在访达中显示：{name}";
+  readonly 'files.revealAria': "打开文件位置：{name}";
   readonly 'files.revealMissing': "文件已移动或删除";
   readonly 'files.revealUnsupported': "此宿主不支持显示文件位置";
   readonly 'files.revealError': "无法显示位置：{error}";

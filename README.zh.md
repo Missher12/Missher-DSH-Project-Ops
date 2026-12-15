@@ -1,5 +1,7 @@
 # Project Ops
 
+**已支持最新版 DSH（0.3.0-rc.2）**。截至 2026 年 12 月 15 日，该宿主版本为预发布版。
+
 ![Project Ops · 项目工作区（品牌插画）](docs/images/cover-v2.png)
 
 Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。它在会话标题栏放一个入口：按分类查看当前会话已登记的实际文件和当前项目的开发方案；文件用宿主原生右侧预览打开，也可以在访达（Finder）中定位后复制或拖到聊天里发给别人。
@@ -8,15 +10,17 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 
 ## 当前状态
 
-- **1.1.1** 新增 DSH `0.3.0-rc.2` 安装支持。沿用 1.1.0 的 Rust/WASM 核心、界面、工具和数据格式。
+- **Project Ops 1.1.2** 在宽栏显示 Project，窄栏显示三横线。分类按钮随宽度换行，标题显示当前筛选的数量。
+- 长列表可分页查看。超过 12 项时可输入关键词筛选。工具接口、文件交付逻辑和 Rust/WASM 核心沿用 1.1.1。
+- 在 Intel Mac 上用隔离的 DSH 0.3.0-rc.2 Web 宿主和本地固定模型验证安装、工具调用及 CSV 预览。Windows、Apple Silicon 桌面和在线模型仍待实测。
 - 同一安装包支持 DeepSeek Harness `0.2.2-rc.5`、`0.3.0-rc.1` 和 `0.3.0-rc.2`。插件按宿主提供的接口读取当前会话可用的工具，并沿用宿主的权限检查。
-- [下载 1.1.1 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.1) · [兼容性说明](docs/COMPATIBILITY.md)
+- [下载 1.1.2 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.2) · [兼容性说明](docs/COMPATIBILITY.md)
 
 ## 能做什么
 
 - **会话文件**：列出当前会话**已登记的实际文件**（原生 `present` 交付，以及成功的 `write`、`edit`、`str_replace_editor` 修改）。列表来自会话历史记录，可能保留后来被移动或删除的条目；报告 `artifacts[]` 里的文字不算文件登记。
 - **自动交付**。没有指定保存位置时，DSH 会使用 `.artifacts/project-ops/` 下的本轮专用目录。正常结束后，直接放在目录里的最终文件会同时出现在聊天和 Project Ops，包括 Python、Shell 生成的文件。自动登记会跳过临时文件、隐藏文件和符号链接。指定其他保存位置时，DSH 在原位置生成并调用原生 `present` 交付。
-- **分类浏览**：全部、方案、Word、Excel、PPT、PDF、图片、音视频、其他，按真实扩展名归类；`方案.docx` 属于 Word，不会被当成开发方案。
+- **分类浏览**：全部、方案、搜索、Word、Excel、PPT、PDF、图片、音视频、其他，按真实扩展名归类；`方案.docx` 属于 Word，不会被当成开发方案。
 - **原生预览**：点文件名交给宿主右侧栏的文件预览打开，不自己渲染文档；能否显示内容由宿主对该格式的支持决定。
 - **打开位置**：在访达中显示并选中该文件，随后可复制文件本身或拖到聊天窗口，而不是只拿到一段路径。
 - **开发方案**：同一面板里列出当前项目的 `docs/tasks` 任务，以及“方案 / 交付记录”文档入口。
@@ -27,7 +31,8 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 2. 打开会话，点击标题栏的 **Project** 或三横线图标。
 3. 用分类筛选文件；点**文件名**打开宿主原生预览。
 4. 点同一行的**打开位置**，访达会显示并选中该文件，之后复制文件或拖到聊天即可。
-5. 切到“方案”区打开 PLAN / 交付记录；`Escape` 关闭面板，`Tab` 在面板内移动。
+5. 切到「方案」查看开发方案和交付记录。点「查看全部」或「查看结果」进入长列表。
+6. 用 `Tab` 移动焦点，用左右方向键切换分类。按 `Esc` 逐层返回，在主面板再按一次即可关闭。
 
 ## 文件分类与来源
 

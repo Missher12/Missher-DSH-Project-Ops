@@ -1,50 +1,40 @@
 {
-  "version": "1.1.1",
+  "version": "1.1.2",
   "date": "2026-12-15",
   "package": "@missher/dsh-project-ops",
-  "archive": "missher-dsh-project-ops-1.1.1.tgz",
-  "sha256": "c471c99de8021b43ff209eab2fa4d88669150c420f30e78f874cd08cbf970c67",
-  "bytes": 1958904,
+  "archive": "missher-dsh-project-ops-1.1.2.tgz",
+  "sha256": "d56be847f97f0d130e107773f8a4b9d44693886e7a76e0bbcae8a4a018bf5d14",
+  "bytes": 1963903,
   "runtimeFiles": {
     "lib/agent-guidance-BQFdPoGy.js": "23f337f74624d0732b6e435e8f71eeb57460b0cf7c6798f34173f80d7636a7a3",
-    "lib/browser/client.js": "89d81894e340809ef36b8269e028bfe4555d95b0be8564377de26d891134a6c7",
+    "lib/browser/client.js": "bc81c5e5aaa5c06577f88e1031c09c2801d1a82988830b0a6930e4ec2869d57e",
     "lib/cordis.js": "a485a9c7f2d288d2bc9e3282e5e4702c4ed20c4772dc80a5891a8c22122b1a18",
-    "lib/client/index.js": "28b154af8dff9dce059eb9f08d6317110f73ebbac374da8649be3feec5f70c29",
+    "lib/client/index.js": "4dec2a4418a458a81081e6b7a351ed2e438f6499ed46803ef5da7969eac5d1dc",
     "lib/index.js": "b03516eed0d5ef416a795801f4f8ddeededcadc61dc82d1f3d7e87e34392dca8",
     "lib/search-history-7faKf57b.js": "ef4d14812f6d6ba30fc1e1f83fa649ea0621b4d76f17c6822cc33b637f9c47f7",
     "lib/cordis.d.ts": "7cb0a7b7c1277f0caa43408b7bbf3cfc3b4321964861dce402c02eed8cbeb49a",
-    "lib/client/index.d.ts": "dc40ab6e349afc7578821cd79e4ea2292d739e2143f703d9198aa0736c2e51ee",
+    "lib/client/index.d.ts": "0253faa6257ba7c8d280179bae66c1fd67c530a071c5126b54acea1609b3e8f2",
     "lib/index.d.ts": "36adfa8ad896593fdfd884d2768b355322c9b7aa9eda591eb63312eec94ea5d7",
     "lib/project-ops.wasm": "ed1ccf4456c77341151ef9d9fcdeb56b3617a2a50e9216c116fdafa465e91bc5"
   },
   "validation": {
-    "hostProfiles": [
-      "0.3.0-rc.2",
-      "0.3.0-rc.1",
-      "0.2.2-rc.5"
-    ],
     "platform": "Intel macOS",
-    "toolsRegistered": 9,
-    "checksPerHost": 18,
-    "testsPassed": 231,
+    "testsPassed": 236,
     "rustTestsPassed": 7,
     "webHosts": [
-      "0.3.0-rc.2",
-      "0.3.0-rc.1"
+      "0.3.0-rc.2"
     ],
-    "webToolResultsPerHost": 10,
+    "webToolResultsPerHost": 3,
+    "toolsRegistered": 9,
     "filesDeliveredPerHost": 3,
     "rustOperations": [
-      "coverage",
       "deliveries",
       "directory",
-      "finalNames",
-      "plan",
-      "unique",
-      "verify"
+      "unique"
     ],
     "model": "local scripted responses",
-    "runtimeIdenticalTo": "1.1.0",
+    "uiStates": 15,
+    "runtimeIdenticalTo": "1.1.2-rc.1",
     "unverified": [
       "Windows desktop",
       "Apple Silicon desktop",
@@ -52,7 +42,7 @@
     ]
   },
   "release": {
-    "tag": "v1.1.1",
-    "url": "https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.1"
+    "tag": "v1.1.2",
+    "url": "https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.2"
   }
 }
