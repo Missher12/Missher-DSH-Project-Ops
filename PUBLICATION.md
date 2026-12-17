@@ -1,3 +1,27 @@
+# Project Ops 1.1.3 · 2026-12-17
+
+**已支持最新版 DSH（0.3.0-rc.3）**。Project Ops 1.1.3 是正式版插件。[DSH 0.3.0-rc.3](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) 是截至 2026 年 12 月 17 日的宿主预发布版。
+
+### 这次更新
+
+升级到 DSH rc.3 后，如果旧版 Project Ops 因版本不匹配而无法加载，请更新到 1.1.3。新包为 7 项 DSH 依赖补上 rc.3 兼容声明，继续支持 `0.3.0-rc.2`、`0.3.0-rc.1` 和 `0.2.2-rc.5`。界面、文件交付、搜索、工具接口和 Rust/WASM 核心与 1.1.2 相同，无需另装 Rust。
+
+### 安装
+
+下载 [安装包](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.3/missher-dsh-project-ops-1.1.3.tgz) 和 [SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.3/SHA256SUMS)，核对摘要后在 DSH 的「插件 → 添加插件」中选择本地包。已有用户可更新原实例。打开会话后，点击顶部的 **Project** 或窄栏中的三横线图标。[安装说明](https://github.com/Missher12/Missher-DSH-Project-Ops/blob/v1.1.3/INSTALL.md)
+
+```text
+83aff0e4a29841fb20e3d51777b7a5da4ce80c485ac2e23be05d4c09866a8676  missher-dsh-project-ops-1.1.3.tgz
+```
+
+### 验证范围
+
+- 在 Intel Mac 的 rc.2 和 rc.3 两套隔离 Web 宿主中安装正式包，均成功注册 9 个插件工具。本机脚本提供固定模型响应，宿主实际执行项目诊断、文件交付和搜索。
+- 两版分别验证 15 个界面状态，覆盖宽窄入口、分类、方案、搜索分页和 CSV 原生预览。236 项插件测试、7 项 Rust 测试和类型检查均通过。
+- Windows 和 Apple Silicon 桌面端、在线模型尚未实测。文件预览与定位能力取决于宿主。[兼容说明](https://github.com/Missher12/Missher-DSH-Project-Ops/blob/v1.1.3/docs/COMPATIBILITY.md)
+
+[正式发布页](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.3) · [文件校验](SHA256SUMS)
+
 # Project Ops 1.1.2 · 2026-12-15
 
 **已支持最新版 DSH（0.3.0-rc.2）**。Project Ops 1.1.2 是插件正式版。DSH 0.3.0-rc.2 是截至 2026 年 12 月 15 日的宿主预发布版。安装包继续支持 DSH `0.2.2-rc.5` 和 `0.3.0-rc.1`。

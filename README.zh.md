@@ -1,6 +1,6 @@
 # Project Ops
 
-**已支持最新版 DSH（0.3.0-rc.2）**。截至 2026 年 12 月 15 日，该宿主版本为预发布版。
+**已支持最新版 DSH（0.3.0-rc.3）**。截至 2026 年 12 月 17 日，该宿主版本为预发布版。
 
 ![Project Ops · 项目工作区（品牌插画）](docs/images/cover-v2.png)
 
@@ -10,11 +10,11 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 
 ## 当前状态
 
-- **Project Ops 1.1.2** 在宽栏显示 Project，窄栏显示三横线。分类按钮随宽度换行，标题显示当前筛选的数量。
-- 长列表可分页查看。超过 12 项时可输入关键词筛选。工具接口、文件交付逻辑和 Rust/WASM 核心沿用 1.1.1。
-- 在 Intel Mac 上用隔离的 DSH 0.3.0-rc.2 Web 宿主和本地固定模型验证安装、工具调用及 CSV 预览。Windows、Apple Silicon 桌面和在线模型仍待实测。
-- 同一安装包支持 DeepSeek Harness `0.2.2-rc.5`、`0.3.0-rc.1` 和 `0.3.0-rc.2`。插件按宿主提供的接口读取当前会话可用的工具，并沿用宿主的权限检查。
-- [下载 1.1.2 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.2) · [兼容性说明](docs/COMPATIBILITY.md)
+- **Project Ops 1.1.3** 在宽栏显示 Project，窄栏显示三横线。分类按钮随宽度换行，标题显示当前筛选的数量。
+- 长列表可分页查看。超过 12 项时可输入关键词筛选。界面、工具接口、文件交付逻辑和 Rust/WASM 核心与 1.1.2 相同。
+- 在 Intel Mac 上用 DSH `0.3.0-rc.2` 和 `0.3.0-rc.3` 两版隔离 Web 宿主及本地固定模型验证安装、工具调用及 CSV 预览。Windows、Apple Silicon 桌面和在线模型仍待实测。
+- 同一安装包支持 DeepSeek Harness `0.2.2-rc.5`、`0.3.0-rc.1`、`0.3.0-rc.2` 和 `0.3.0-rc.3`。插件按宿主提供的接口读取当前会话可用的工具，并沿用宿主的权限检查。
+- [下载 1.1.3 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.3) · [兼容性说明](docs/COMPATIBILITY.md)
 
 ## 能做什么
 
