@@ -1,8 +1,8 @@
 # Project Ops
 
-**已支持最新版 DSH（0.3.0-rc.3）** · [中文说明](README.zh.md)
+**已支持 DSH（0.3.0-rc.4）** · [中文说明](README.zh.md)
 
-**Project Ops 1.1.3 supports DSH 0.3.0-rc.3**, the latest DSH prerelease as of December 17, 2026.
+**Project Ops 1.1.4 supports DSH 0.3.0-rc.4**, a DSH prerelease.
 
 ![Project Ops · 项目工作区（品牌插画）](docs/images/cover-v2.png)
 
@@ -12,11 +12,11 @@ Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It pu
 
 ## Current state
 
-- **Project Ops 1.1.3** shows Project in a wide header and a three-line icon in a narrow one. Category buttons wrap, and the count follows your selection.
+- **Project Ops 1.1.4** shows Project in a wide header and a three-line icon in a narrow one. Category buttons wrap, and the count follows your selection.
 - Browse long lists by page and filter lists of more than 12 items by keyword. The UI, tool interfaces, file delivery logic and Rust/WASM core are unchanged from 1.1.2.
-- Tested on an Intel Mac in isolated DSH `0.3.0-rc.2` and `0.3.0-rc.3` Web hosts with a local scripted model, including installation, tool calls and CSV preview. Desktop testing on Windows and Apple Silicon and testing with a live model are pending.
-- One package supports DeepSeek Harness `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2` and `0.3.0-rc.3`. The plugin discovers tools in the current session and keeps native permission checks in place.
-- [Download 1.1.3 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.3) · [Compatibility](docs/COMPATIBILITY.md)
+- Verified loading on Intel macOS in isolated rc.3 and rc.4 desktop hosts. Tool and preview tests used a scripted model on rc.4. Windows, Apple Silicon and live models were not retested.
+- One package supports DeepSeek Harness `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`. The plugin discovers tools in the current session and keeps native permission checks in place.
+- [Download 1.1.4 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.4) · [Compatibility](docs/COMPATIBILITY.md)
 
 ## What you get
 

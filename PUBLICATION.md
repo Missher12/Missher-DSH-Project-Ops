@@ -1,3 +1,7 @@
+# Project Ops 1.1.4 · 2026-12-18
+
+新增对 DSH 0.3.0-rc.4 的兼容声明，保留 rc.3 和已支持的旧版。工具实现、Rust/WASM 和界面与 1.1.3 相同。请从 [v1.1.4](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.4) 下载安装包和 SHA256SUMS。
+
 # Project Ops 1.1.3 · 2026-12-17
 
 **已支持最新版 DSH（0.3.0-rc.3）**。Project Ops 1.1.3 是正式版插件。[DSH 0.3.0-rc.3](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) 是截至 2026 年 12 月 17 日的宿主预发布版。
