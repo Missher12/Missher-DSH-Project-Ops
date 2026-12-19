@@ -20,7 +20,7 @@ import type { SearchEntry, SearchResult } from '../search-history.ts'
 import type { RevealOutcome } from './reveal.ts'
 import { classNames, styles } from './styles.ts'
 import { taskView, type TaskLink, type TaskListResult } from './task-view.ts'
-import { FILE_CATEGORIES, fileCategory, type FilesResult, type PanelCategory } from '../delivered-files.ts'
+import { FILE_CATEGORIES, groupFiles, type FilesResult, type PanelCategory } from '../delivered-files.ts'
 
 /** Translate seat of this namespace, as injected by the slot framework. */
 export type PanelTranslate = TranslateNS<typeof NS>
@@ -181,7 +181,7 @@ export interface PanelProps {
 
 /** Last path segment of one delivered file, in either separator style. */
 function baseName(path: string): string {
-  return path.split(/[\\/]/u).at(-1) ?? path
+  return path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
 }
 
 /** Parent directory of one delivered file, kept verbatim apart from the basename. */
@@ -220,9 +220,11 @@ function DeliveredFileGroups({ t, files, allFiles, fileError, fileBusy, openingF
   // the delivery note live in the name's tooltip. A directory line is added only
   // where two rows would otherwise share one visible name.
   const occurrences = new Map<string, number>()
-  for (const file of allFiles?.files ?? files.files) occurrences.set(baseName(file.path), (occurrences.get(baseName(file.path)) ?? 0) + 1)
-  const groups = FILE_CATEGORIES.filter(kind => category === 'all' || category === kind)
-    .map(kind => ({ kind, rows: files.files.filter(file => fileCategory(file.path) === kind) })).filter(group => group.rows.length)
+  for (const file of allFiles?.files ?? files.files) {
+    const name = baseName(file.path)
+    occurrences.set(name, (occurrences.get(name) ?? 0) + 1)
+  }
+  const groups = groupFiles(files.files, category)
   return <>
     {fileError ? <div className={classNames(styles.notice, styles.noticeError)} role="alert">{t('files.error', { error: fileError })}</div> : null}
     {groups.length === 0 ? <div className={styles.notice}>{t('files.empty')}</div> : null}
@@ -420,13 +422,12 @@ function panelView(props: PanelProps) {
   const plans = category === 'all' || category === 'plans'
   const tasks = plans && props.availability.list && props.error === undefined ? props.result?.tasks ?? [] : []
   const files = !props.files?.unavailable ? props.files?.files ?? [] : []
-  const grouped = FILE_CATEGORIES.filter(kind => category === 'all' || category === kind)
-    .flatMap(kind => files.filter(file => fileCategory(file.path) === kind))
+  const grouped = groupFiles(files, category).flatMap(group => group.rows)
   const history = category === 'search' && !props.searches?.unavailable ? props.searches?.searches ?? [] : []
   const hit = callId === undefined ? undefined : history.find(entry => entry.callId === callId)
   const opened = (entry: SearchEntry) => entry.mode === 'web_fetch' && entry.error === undefined && entry.opened !== undefined
   const queries = callId === undefined ? [...history.filter(entry => !opened(entry)), ...history.filter(opened)] : []
-  const items = grouped.filter(file => matches(file.path) || matches(file.description))
+  const items = !term ? grouped : grouped.filter(file => matches(file.path) || matches(file.description))
   const links = tasks.filter(task => matches(task.title) || matches(task.id))
   const searches = queries.filter(entry => matches(entry.query) || matches(entry.opened)
     || entry.files.some(matches) || entry.sources.some(source => matches(source.title) || matches(source.url)))

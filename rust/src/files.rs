@@ -1,25 +1,39 @@
 //! Operations over metadata. Returned indices always refer to caller-owned values.
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 #[derive(Deserialize)]
-pub struct Directory {
+struct Row<'a>(#[serde(borrow)] Cow<'a, str>, #[serde(borrow)] Cow<'a, str>);
+
+#[derive(Deserialize)]
+pub struct Directory<'a> {
     path: String,
     outputs: Vec<String>,
-    rows: Vec<(String, String)>,
+    #[serde(borrow)]
+    rows: Vec<Row<'a>>,
 }
 
 // Keep the Host's locale order. An error belongs to its position in the walk:
 // the reader may cancel or fail while traversing an earlier subtree.
-pub fn directory(input: Directory) -> String {
-    let mut seen = BTreeSet::new();
+pub fn directory(input: Directory<'_>) -> String {
+    // Borrow unescaped names from the input. Keep the original walk order even
+    // when the host collator considers different spellings equivalent.
+    let mut seen = HashSet::with_capacity(input.rows.len());
+    let outputs: Vec<_> = input
+        .outputs
+        .iter()
+        .filter_map(|path| {
+            if input.path == "." {
+                Some(path.as_str())
+            } else {
+                path.strip_prefix(input.path.as_str())?.strip_prefix('/')
+            }
+        })
+        .collect();
     let mut actions = String::with_capacity(input.rows.len());
-    for (name, kind) in &input.rows {
-        let child = if input.path == "." {
-            name.to_owned()
-        } else {
-            format!("{}/{name}", input.path)
-        };
+    for Row(name, kind) in &input.rows {
+        let name = name.as_ref();
         let action = if name.is_empty()
             || name == "."
             || name == ".."
@@ -29,10 +43,10 @@ pub fn directory(input: Directory) -> String {
             'i'
         } else if name == ".git" || name == "node_modules" {
             '-'
-        } else if input.outputs.contains(&child) {
+        } else if outputs.contains(&name) {
             if kind == "directory" { '-' } else { 'o' }
         } else {
-            match kind.as_str() {
+            match kind.as_ref() {
                 "file" => 'f',
                 "directory" => 'd',
                 _ => 'x',
@@ -192,6 +206,15 @@ mod tests {
         assert_eq!(index.rows, [(4, 4), (3, 3)]);
     }
     #[test]
+    fn borrows_plain_names_and_matches_only_direct_outputs() {
+        let dir: Directory<'_> = serde_json::from_str(
+            r#"{"path":"src","outputs":["src/out","build","srcx/test"],"rows":[["货品","file"],["a\"b","file"],["out","directory"],["build","file"],["货品","file"],["test","file"]]}"#,
+        ).unwrap();
+        assert!(matches!(&dir.rows[0].0, Cow::Borrowed(_)));
+        assert!(matches!(&dir.rows[1].0, Cow::Owned(_)));
+        assert_eq!(directory(dir), "ff-fif");
+    }
+    #[test]
     fn validates_each_directory_before_reading() {
         let dir = Directory {
             path: ".".into(),
@@ -207,7 +230,7 @@ mod tests {
                 ("link", "unsupported"),
             ]
             .into_iter()
-            .map(|(a, b)| (a.into(), b.into()))
+            .map(|(a, b)| Row(a.into(), b.into()))
             .collect(),
         };
         assert_eq!(directory(dir), "fio-iidx");

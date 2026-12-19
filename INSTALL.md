@@ -1,6 +1,6 @@
 # Project Ops 安装
 
-在 [v1.1.4 Release](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.4) 下载 `missher-dsh-project-ops-1.1.4.tgz` 和 `SHA256SUMS`，核对摘要后，在 DSH 插件管理器中安装本地包。相同的包适用于 DSH `0.2.2-rc.5`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3` 和 `0.3.0-rc.4`。详见[兼容性说明](docs/COMPATIBILITY.md)。
+在 [v1.1.5 Release](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.5) 下载 `missher-dsh-project-ops-1.1.5.tgz` 和 `SHA256SUMS`，核对摘要后，在 DSH 插件管理器中安装本地包。相同的包适用于 DSH `0.2.2-rc.5`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3` 和 `0.3.0-rc.4`。详见[兼容性说明](docs/COMPATIBILITY.md)。
 
 ## 从当前 main 源码生成本地包
 
@@ -18,9 +18,9 @@ macOS 上请用未启用 hardened runtime 的标准 Node 构建：DSH 自带运�
 
 ## 安装与更新
 
-- 通过目标桌面匹配的 `dsh plugin --profile <目标profile> add dist/missher-dsh-project-ops-1.1.4.tgz` 安装。
+- 通过目标桌面匹配的 `dsh plugin --profile <目标profile> add dist/missher-dsh-project-ops-1.1.5.tgz` 安装。
 - 旧无 scope 包 `dsh-project-ops` 如已存在，先记录其准确版本和 Bundle 状态，再通过正式插件管理入口移除旧 Bundle，避免同时加载同名服务；保留全部项目文档与会话数据。不得用另一宿主的 CLI 或覆盖 profile 目录代替安装。
-- 更新同名插件 `@missher/dsh-project-ops` 时，使用原实例的更新入口，保留工作区和会话。按宿主提示刷新或重载。
+- 更新同名插件 `@missher/dsh-project-ops` 时，使用原实例的更新入口，保留工作区和会话。若管理器提示需要重启，请先保存工作并重启 DSH，再打开会话。
 - 重载 profile 后**刷新 DSH 页面**加载新客户端界面，确认插件无加载错误、Agent 工具包含七项既有能力与 document_read/document_write、会话标题栏出现 **Project** 或三横线图标；测试“方案/交付记录”预览与文件条目的“打开位置”。客户端入口取决于该 Host 能否加载插件的 dsh.client 扩展；工具注册不代替可见入口验收。
 - 插件管理器的详情页读取包内 `locale/<语言>.json` 的 `meta.detail`，显示 `docs/PLUGIN_DETAIL*.md` 的简短中文/英文介绍；GitHub 的 README 保留详细说明。
 - 历史交付记录（[0.4.0](docs/tasks/2026-10-14-wide-host-compat-5f76a32a7990cb98/READY.md)）只代表 0.4.0，不代表当前 main；当前 main 的功能与真实验证范围见 [README](README.zh.md)。

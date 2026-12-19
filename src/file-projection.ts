@@ -41,8 +41,11 @@ function addFiles(state: FileState, values: unknown[], updatedAt: number): FileS
   if (!Number.isFinite(updatedAt)) return state
   const incoming = values.map(value => deliveredFile(state, value, updatedAt)).filter(file => file !== undefined)
   if (!incoming.length) return state
-  // For an individual edit avoid transferring the whole session for one lookup.
-  const previous = incoming.length === 1 ? [] : state.view.files
+  // A short batch of distinct paths can replay in arrival order without
+  // copying the session to Wasm. Repeated paths need the full eviction history.
+  const compact = incoming.length === 1 || (incoming.length <= 4 && state.view.files.length >= 8
+    && new Set(incoming.map(file => file.path)).size === incoming.length)
+  const previous = compact ? [] : state.view.files
   const index = rust<DeliveryIndex>('deliveries', {
     previous: previous.map(file => file.path),
     incoming: incoming.map(file => [file.path, file.description !== undefined]), limit: MAX_FILES,
@@ -56,7 +59,12 @@ function addFiles(state: FileState, values: unknown[], updatedAt: number): FileS
     }
     return view === state.view ? state : { ...state, view }
   }
-  if (incoming.length === 1) return index.rows.length ? { ...state, view: prepend(state.view, incoming[0]!) } : state
+  if (compact) {
+    let view = state.view
+    // Rust returns newest first, omitting owned task documents.
+    for (let i = index.rows.length - 1; i >= 0; i--) view = prepend(view, incoming[index.rows[i]![0]]!)
+    return view === state.view ? state : { ...state, view }
+  }
   const rows = previous.concat(incoming)
   const files = index.rows.map(([i, d]) => {
     const current = rows[i]!

@@ -2,7 +2,7 @@
 
 **已支持 DSH（0.3.0-rc.4）** · [中文说明](README.zh.md)
 
-**Project Ops 1.1.4 supports DSH 0.3.0-rc.4**, a DSH prerelease.
+**Project Ops 1.1.5 supports DSH 0.3.0-rc.4**, a DSH prerelease.
 
 ![Project Ops · 项目工作区（品牌插画）](docs/images/cover-v2.png)
 
@@ -12,11 +12,11 @@ Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It pu
 
 ## Current state
 
-- **Project Ops 1.1.4** shows Project in a wide header and a three-line icon in a narrow one. Category buttons wrap, and the count follows your selection.
-- Browse long lists by page and filter lists of more than 12 items by keyword. The UI, tool interfaces, file delivery logic and Rust/WASM core are unchanged from 1.1.2.
-- Verified loading on Intel macOS in isolated rc.3 and rc.4 desktop hosts. Tool and preview tests used a scripted model on rc.4. Windows, Apple Silicon and live models were not retested.
+- **Project Ops 1.1.5** shows Project in a wide header and a three-line icon in a narrow one. Category buttons wrap, and the count follows your selection.
+- Browse long lists by page and filter lists of more than 12 items by keyword. The panel now groups files in one pass. Small batches of distinct deliveries avoid copying long histories into WebAssembly.
+- The Rust/WASM core checks directory entries with fewer allocations. File I/O still goes through DSH. Tests on Intel macOS used isolated hosts and a scripted model for rc.4 chat and preview checks. Windows desktops, Apple Silicon and live models remain unverified.
 - One package supports DeepSeek Harness `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`. The plugin discovers tools in the current session and keeps native permission checks in place.
-- [Download 1.1.4 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.4) · [Compatibility](docs/COMPATIBILITY.md)
+- [Download 1.1.5 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.5) · [Compatibility](docs/COMPATIBILITY.md)
 
 ## What you get
 

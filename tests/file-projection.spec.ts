@@ -87,3 +87,26 @@ test('Windows drive and UNC deliveries retain their identity after repeated upda
     expect(many?.truncated).toBe(true)
   } finally { await fiber.dispose() }
 })
+
+test('small Windows batches respect immediate eviction, retained descriptions and owned plans', async () => {
+  const { ctx, fiber } = await registry()
+  try {
+    const cwd = 'C:\\工作区'
+    const files = Array.from({ length: 1000 }, (_, i) => ({ path: i + '.pdf', description: '说明' + i }))
+    const events = [
+      event(0, 'deliverables/presented', { turn: 1, callId: 'p1', files }),
+      event(1, 'deliverables/presented', { turn: 2, callId: 'p2', files: [
+        { path: '\\\\files\\公共\\新增.xlsx' }, { path: '0.pdf' },
+        { path: 'docs\\tasks\\2026-12-12-a-0123456789abcdef\\PLAN.md' }, { path: '999.pdf' },
+      ] }),
+    ]
+    const view = ctx.sessionProjections.restore({}, events as never, 0 as never, { ...header, cwd } as never, 0 as never).snapshot.values[key]
+    expect(view?.truncated).toBe(true)
+    expect(view?.files).toHaveLength(1000)
+    expect(view?.files.slice(0, 3)).toEqual([
+      { path: cwd + '\\999.pdf', updatedAt: 1000, description: '说明999' },
+      { path: cwd + '\\0.pdf', updatedAt: 1000 },
+      { path: '\\\\files\\公共\\新增.xlsx', updatedAt: 1000 },
+    ])
+  } finally { await fiber.dispose() }
+})

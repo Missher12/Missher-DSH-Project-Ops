@@ -1,3 +1,40 @@
+# Project Ops 1.1.5
+
+## 文件多时，分类、筛选和追加更快
+
+Project Ops 1.1.5 支持 **DSH 0.3.0-rc.4**，同一个包继续适用于 0.2.2-rc.5 和 0.3.0-rc.1 至 rc.3。无需安装 Rust。
+
+- 面板一次遍历完成文件分组，保留类别顺序和同一类别内的先后顺序。没有关键词时跳过筛选。
+- 在长列表中追加 2 到 4 个不同路径时，只向 WebAssembly 发送新增项。同批出现重复路径时仍按完整历史处理，文件被移出列表后重新出现不会带回旧说明。
+- 已有 Rust/WASM 核心减少了目录校验中的字符串分配。文件读取和权限检查仍由 DSH 负责，保留原有工具接口、预览和 TypeScript 回退。
+
+## 测到了哪些提升
+
+在 Intel Mac 上，对照 1.1.4 和 1.1.5 的运行代码。相同输入预热后交替运行 12 轮，取单次耗时中位数。
+
+| 场景 | 1.1.4 | 1.1.5 |
+|---|---:|---:|
+| 1,000 条文件分组 | 4.16 毫秒 | 0.21 毫秒 |
+| 1,000 条关键词筛选 | 4.20 毫秒 | 0.44 毫秒 |
+| 已有 1,000 条，追加 2 个不同文件 | 1.31 毫秒 | 0.07 毫秒 |
+| 校验 4,096 条目录记录，含序列化和 WASM 调用 | 3.98 毫秒 | 2.31 毫秒 |
+
+面板数据只计计算时间，未计界面绘制。分类与筛选的提升来自客户端减少重复计算。目录校验受益于 Rust 优化。实盘读取 1,024 个小文件并计算快照时，24 轮复测中位数由 66.8 毫秒变为 69.5 毫秒，未见稳定提速。任务规划、完整快照和大批量追加没有明显提升。
+
+## 安装与验证
+
+下载 [安装包](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.5/missher-dsh-project-ops-1.1.5.tgz) 和 [SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.5/SHA256SUMS)，核对摘要后，在 DSH 的「插件 → 添加插件」中选择本地包。已有用户可更新原实例。若提示重启，请先保存工作，重启 DSH 后再打开会话。
+
+- 在 Intel Mac 的独立环境中，用正式包验证了 DSH 0.2.2-rc.5 和 0.3.0-rc.4 的安装、任务执行、取消、权限拒绝、回执复核和卸载。rc.4 桌面宿主按提示重启后插件正常激活。
+- rc.4 Web 端由本地脚本模型发起调用，真实宿主完成了文件交付、搜索和右侧 CSV 预览。自动交付覆盖当轮交付目录中的 Shell 和 Python 生成文件。
+- Windows 路径和 PowerShell 命令分支做了模拟检查。Windows 与 Apple Silicon 桌面真机、在线模型仍待验证。
+
+[安装说明](https://github.com/Missher12/Missher-DSH-Project-Ops/blob/v1.1.5/INSTALL.md) · [兼容性说明](https://github.com/Missher12/Missher-DSH-Project-Ops/blob/v1.1.5/docs/COMPATIBILITY.md)
+
+```text
+131d1cf308029225c8a4b5e4563d7d8f46995b22f1d525848b37645da4fcf3b5  missher-dsh-project-ops-1.1.5.tgz
+```
+
 # Project Ops 1.1.4 · 2026-12-18
 
 新增对 DSH 0.3.0-rc.4 的兼容声明，保留 rc.3 和已支持的旧版。工具实现、Rust/WASM 和界面与 1.1.3 相同。请从 [v1.1.4](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.4) 下载安装包和 SHA256SUMS。

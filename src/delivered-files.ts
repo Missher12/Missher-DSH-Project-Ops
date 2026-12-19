@@ -17,7 +17,11 @@ export type PanelCategory = 'all' | 'plans' | 'search' | FileCategory
 
 /** Classify the actual format, never words such as “方案” in a filename. */
 export function fileCategory(path: string): FileCategory {
-  const extension = /\.([^.]+)$/u.exec(path.split(/[\\/]/u).at(-1) ?? '')?.[1]?.toLowerCase()
+  const dot = path.lastIndexOf('.')
+  // A dot in a parent directory leaves a separator in the suffix, so it
+  // cannot match any of the literal extensions below.
+  if (dot < 0) return 'other'
+  const extension = path.slice(dot + 1).toLowerCase()
   if (extension && ['doc', 'docx', 'docm', 'odt', 'rtf'].includes(extension)) return 'word'
   if (extension && ['xls', 'xlsx', 'xlsm', 'xlsb', 'ods', 'csv', 'tsv'].includes(extension)) return 'excel'
   if (extension && ['ppt', 'pptx', 'pptm', 'odp'].includes(extension)) return 'slides'
@@ -25,6 +29,21 @@ export function fileCategory(path: string): FileCategory {
   if (extension && ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'tif', 'tiff'].includes(extension)) return 'image'
   if (extension && ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'mp4', 'mov', 'webm', 'mkv', 'avi'].includes(extension)) return 'media'
   return 'other'
+}
+
+/** One classification per file, stable within each category even across pages. */
+export function groupFiles(files: DeliveredFile[], category: PanelCategory) {
+  if (category === 'search' || category === 'plans') return []
+  if (category !== 'all') {
+    const rows = files.filter(file => fileCategory(file.path) === category)
+    return rows.length ? [{ kind: category, rows }] : []
+  }
+  const byKind: Partial<Record<FileCategory, DeliveredFile[]>> = {}
+  for (const file of files) (byKind[fileCategory(file.path)] ??= []).push(file)
+  return FILE_CATEGORIES.flatMap(kind => {
+    const rows = byKind[kind]
+    return rows ? [{ kind, rows }] : []
+  })
 }
 
 /** Missing or incompatible projections are an unavailable capability, not an empty list. */
