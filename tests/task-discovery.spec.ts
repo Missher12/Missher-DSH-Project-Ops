@@ -310,3 +310,23 @@ test('uses nested scriptless package boundaries when selecting dependents', asyn
   expect(createTaskPlan(discovered.tasks, ['packages/a/nested/src/a.ts'], 'verify').tasks.map(row => row.id))
     .toEqual(['package@packages/c:test'])
 })
+
+test('multiple task purposes share transitive impact without sharing mutable dependency arrays', async () => {
+  const files = {
+    'package.json': JSON.stringify({ packageManager: 'npm@10', workspaces: ['packages/*'] }),
+    'packages/app/package.json': JSON.stringify({ name: 'app', dependencies: { lib: '*' }, scripts: { test: 'check', 'test:unit': 'check', build: 'compile' } }),
+    'packages/lib/package.json': JSON.stringify({ name: 'lib', dependencies: { common: '*' }, scripts: { 'test:watch': 'watch', test: 'check', build: 'compile' } }),
+    'packages/common/package.json': JSON.stringify({ name: 'common' }),
+  }
+  const { tasks } = await discoverProjectTasks(reader(files))
+  const app = tasks.filter(task => task.workspace === 'packages/app')
+  expect(app).toHaveLength(3)
+  for (const task of app) {
+    expect(task.workspaceDependencies).toEqual(['packages/common', 'packages/lib'])
+    expect(task.dependsOn).toEqual(['package@packages/lib:' + task.purpose])
+  }
+  expect(app[1]!.workspaceDependencies).not.toBe(app[2]!.workspaceDependencies)
+  expect(app[1]!.dependsOn).not.toBe(app[2]!.dependsOn)
+  const changed = await discoverProjectTasks(reader({ ...files, 'packages/common/package.json': '{"name":"common","version":"2"}' }))
+  expect(changed.tasks[0]?.manifestDigest).not.toBe(tasks[0]?.manifestDigest)
+})

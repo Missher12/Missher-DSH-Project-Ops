@@ -47,7 +47,5 @@ export function beginRead<T>(previous: SessionRead<T> | undefined, sessionId: st
  * @returns the state with the error and, on the same session, the old rows.
  */
 export function failRead<T>(previous: SessionRead<T> | undefined, sessionId: string, error: string): SessionRead<T> {
-  return previous?.sessionId === sessionId && previous.result !== undefined
-    ? { sessionId, result: previous.result, error }
-    : { sessionId, error }
+  return { ...beginRead(previous, sessionId), error }
 }

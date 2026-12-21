@@ -1,42 +1,25 @@
 {
-  "version": "1.1.5",
-  "date": "2026-12-19",
   "package": "@missher/dsh-project-ops",
-  "archive": "missher-dsh-project-ops-1.1.5.tgz",
-  "sha256": "131d1cf308029225c8a4b5e4563d7d8f46995b22f1d525848b37645da4fcf3b5",
-  "bytes": 1966969,
+  "version": "1.1.6",
+  "archive": "missher-dsh-project-ops-1.1.6.tgz",
+  "date": "2026-12-21",
+  "sha256": "10525b03acdd3b18d0c7bed10964d86a92be424a57f361aba02aaa570cab1557",
+  "bytes": 1958915,
   "runtimeFiles": {
-    "lib/agent-guidance-r-LtUU_4.js": "1a1b9528df0593946c28ec1ef2836c56d204b948876b139fe3ca0378086de90a",
-    "lib/browser/client.js": "2a1906c97ac13f4953bb8e9f12a275d06bc0fa2a02b4a0180fdbd0f10478e9bd",
-    "lib/cordis.js": "c142c1b8d49605b7a252ea417788d0b04b5e8032f3347349622bab248a828db4",
-    "lib/client/index.js": "d6104beaa425ac273734915c14cd181d3b53aef8d740ae175ade377ef6c28309",
-    "lib/index.js": "923638a8a951cd4c47e4d3a5d21eb6e7c4cd3126993daec29ac3a48f54ef68dc",
+    "lib/agent-guidance-1L6ar4pc.js": "b6f9d69e38b0b455d15756851af5e80c224ef88989ba84f231b0ca2665be784d",
+    "lib/browser/client.js": "efbfeb9cc678b7f41f8baa8441a3f31ed32f2dfbbfd4e891b4490f4944c5f1cd",
+    "lib/cordis.js": "a08414cd317c80da8d9be5cf2f972533b23fd61e2781e1b145ef32df6bbe2c5f",
+    "lib/client/index.js": "861b8bd529e08df1b28ee6ff32879efb57f1d56c88fd43842a1ac87848a585eb",
+    "lib/index.js": "57b7096f9b00a9e5a2f704d5c7192a73e5fdb1c960ea89d647272a8b6556c7fa",
     "lib/search-history-C2O3jWLn.js": "3d5b05d1e6b5a04017b20de6ccb00003733f85c2f603fee9261285bcfabd64c8",
     "lib/cordis.d.ts": "7cb0a7b7c1277f0caa43408b7bbf3cfc3b4321964861dce402c02eed8cbeb49a",
-    "lib/client/index.d.ts": "0253faa6257ba7c8d280179bae66c1fd67c530a071c5126b54acea1609b3e8f2",
+    "lib/client/index.d.ts": "9f6a0cd586c8281bc088601752689e029eb9b00faa8ee5d5513f067296a91f13",
     "lib/index.d.ts": "36adfa8ad896593fdfd884d2768b355322c9b7aa9eda591eb63312eec94ea5d7",
     "lib/project-ops.wasm": "7b08633533eb8f439572df49f109d74e02028c7545e9108d63077103954eb845"
   },
-  "validation": {
-    "platform": "Intel macOS",
-    "desktopHosts": [
-      "0.3.0-rc.4"
-    ],
-    "headlessHosts": [
-      "0.2.2-rc.5",
-      "0.3.0-rc.4"
-    ],
-    "scriptedWebHost": "0.3.0-rc.4",
-    "vitest": 238,
-    "rust": 8,
-    "unverified": [
-      "Windows desktop",
-      "Apple Silicon desktop",
-      "live model"
-    ]
-  },
   "release": {
-    "tag": "v1.1.5",
-    "url": "https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.5"
+    "tag": "v1.1.6",
+    "branch": "main",
+    "url": "https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.6"
   }
 }

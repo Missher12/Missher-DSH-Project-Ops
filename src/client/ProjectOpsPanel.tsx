@@ -10,7 +10,7 @@
 import type { CSSProperties, ReactElement, RefObject } from 'react'
 import {
   IconArchiveOutlineRegular, IconChecklistOutlineRegular, IconCloseOutlineRegular,
-  IconDeliverDocRegular, IconInspectOutlineRegular, IconRefreshOutlineRegular, StateDot,
+  IconDeliverDocRegular, IconFolderOpenOutlineRegular, IconInspectOutlineRegular, IconRefreshOutlineRegular, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { pageBounds, type PanelNavigation } from './panel-pages.ts'
@@ -20,7 +20,7 @@ import type { SearchEntry, SearchResult } from '../search-history.ts'
 import type { RevealOutcome } from './reveal.ts'
 import { classNames, styles } from './styles.ts'
 import { taskView, type TaskLink, type TaskListResult } from './task-view.ts'
-import { FILE_CATEGORIES, groupFiles, type FilesResult, type PanelCategory } from '../delivered-files.ts'
+import { FILE_CATEGORIES, groupFiles, type DeliveredFile, type FilesResult, type PanelCategory } from '../delivered-files.ts'
 
 /** Translate seat of this namespace, as injected by the slot framework. */
 export type PanelTranslate = TranslateNS<typeof NS>
@@ -41,7 +41,7 @@ export interface TriggerProps {
  * @returns the trigger button.
  */
 export function ProjectOpsTrigger({ t, open, count, triggerRef, onToggle }: TriggerProps): ReactElement {
-  const label = count === undefined ? t('trigger.ariaEmpty') : t('trigger.aria', { count })
+  const label = count === undefined ? t('title') : t('trigger.aria', { count })
   return (
     <button
       ref={triggerRef}
@@ -50,13 +50,11 @@ export function ProjectOpsTrigger({ t, open, count, triggerRef, onToggle }: Trig
       aria-expanded={open}
       aria-haspopup="dialog"
       aria-label={label}
-      title={t('trigger.label')}
+      title={t('trigger.hint')}
       onClick={onToggle}
     >
-      <span className={styles.triggerLabel} aria-hidden="true">Project</span>
-      <svg className={styles.triggerIcon} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-      </svg>
+      <IconFolderOpenOutlineRegular size={16} className={styles.triggerIcon} />
+      <span className={styles.triggerLabel} aria-hidden="true">{t('title')}</span>
     </button>
   )
 }
@@ -205,7 +203,48 @@ function revealMessage(revealError: { outcome: RevealOutcome; message: string },
   return t('files.revealError', { error: revealError.message })
 }
 
-function DeliveredFileGroups({ t, files, allFiles, fileError, fileBusy, openingFile, openError, onOpenFile, revealing, revealError, onRevealFile, category = 'all', availability, navigation }: PanelProps & { allFiles: FilesResult | undefined }): ReactElement | null {
+/** Count across the whole result so same-name files on other pages stay distinguishable. */
+function fileNames(rows: readonly (DeliveredFile | string)[]) {
+  const names = new Map<string, number>()
+  for (const row of rows) {
+    const name = baseName(typeof row === 'string' ? row : row.path)
+    names.set(name, (names.get(name) ?? 0) + 1)
+  }
+  return names
+}
+
+function fileHeading(props: PanelProps, names: Map<string, number>, path: string, title = path) {
+  const { t, availability, openingFile, onOpenFile, revealing, onRevealFile } = props
+  const name = baseName(path)
+  return <>
+    <div className={styles.fileHead}>
+      <button type="button" className={styles.fileButton}
+        title={title}
+        disabled={!availability.preview || openingFile === path || !onOpenFile}
+        onClick={() => { onOpenFile?.(path) }}>
+        <IconDeliverDocRegular size={16} className={styles.actionIcon} />
+        <span className={styles.rowTitle}>{name}</span>
+      </button>
+      {onRevealFile
+        ? (
+          <button type="button" className={styles.fileReveal}
+            title={t('files.reveal')}
+            aria-label={t('files.revealAria', { name })}
+            disabled={revealing === path}
+            onClick={() => { onRevealFile(path) }}>
+            {t('files.reveal')}
+          </button>
+        )
+        : null}
+    </div>
+    {(names.get(name) ?? 0) > 1
+      ? <span className={styles.filePath} title={path}>{parentPath(path)}</span>
+      : null}
+  </>
+}
+
+function DeliveredFileGroups(props: PanelProps & { allFiles: FilesResult | undefined }): ReactElement | null {
+  const { t, files, allFiles, fileError, fileBusy, openError, revealError, category = 'all', availability, navigation } = props
   if (category === 'plans' || category === 'search') return null
   if (files?.unavailable) return <div className={styles.notice}>{t('files.unavailable')}</div>
   // A background read keeps the last successful rows mounted, so their DOM
@@ -216,14 +255,7 @@ function DeliveredFileGroups({ t, files, allFiles, fileError, fileBusy, openingF
     if (fileBusy) return <div className={styles.notice} role="status">{t('files.loading')}</div>
     return null
   }
-  // The row keeps only the name and the open-location action; the full path and
-  // the delivery note live in the name's tooltip. A directory line is added only
-  // where two rows would otherwise share one visible name.
-  const occurrences = new Map<string, number>()
-  for (const file of allFiles?.files ?? files.files) {
-    const name = baseName(file.path)
-    occurrences.set(name, (occurrences.get(name) ?? 0) + 1)
-  }
+  const names = fileNames(allFiles?.files ?? files.files)
   const groups = groupFiles(files.files, category)
   return <>
     {fileError ? <div className={classNames(styles.notice, styles.noticeError)} role="alert">{t('files.error', { error: fileError })}</div> : null}
@@ -232,34 +264,11 @@ function DeliveredFileGroups({ t, files, allFiles, fileError, fileBusy, openingF
       {category === 'all' || !navigation?.page ? <h3 className={styles.groupTitle}>{t(`category.${group.kind}`)}</h3> : null}
       <ul className={styles.list}>
         {group.rows.map(file => {
-          const name = baseName(file.path)
           const title = [availability.preview ? undefined : availability.previewReason ?? t('unavailable.preview'), file.path, file.description]
             .filter((line): line is string => typeof line === 'string' && line.length > 0).join('\n')
           return <li key={file.path} className={styles.row}>
           <div className={styles.rowMain}>
-            <div className={styles.fileHead}>
-              <button type="button" className={styles.fileButton}
-                title={title}
-                disabled={!availability.preview || openingFile === file.path || !onOpenFile}
-                onClick={() => { onOpenFile?.(file.path) }}>
-                <IconDeliverDocRegular size={16} className={styles.actionIcon} />
-                <span className={styles.rowTitle}>{name}</span>
-              </button>
-              {onRevealFile
-                ? (
-                  <button type="button" className={styles.fileReveal}
-                    title={t('files.reveal')}
-                    aria-label={t('files.revealAria', { name })}
-                    disabled={revealing === file.path}
-                    onClick={() => { onRevealFile(file.path) }}>
-                    {t('files.reveal')}
-                  </button>
-                )
-                : null}
-            </div>
-            {(occurrences.get(name) ?? 0) > 1
-              ? <span className={styles.filePath} title={file.path}>{parentPath(file.path)}</span>
-              : null}
+            {fileHeading(props, names, file.path, title)}
             {openError?.path === file.path ? <span className={classNames(styles.notice, styles.noticeError)} role="alert">{openFailureMessage(openError, t)}</span> : null}
             {revealError?.path === file.path ? <span className={classNames(styles.notice, styles.noticeError)} role="alert">{revealMessage(revealError, t)}</span> : null}
           </div>
@@ -287,7 +296,7 @@ function UnavailableNotice({ text, detail }: { text: string; detail: string }): 
  * links, and a failed call is shown as a failure without any invented hits.
  */
 function SearchHistoryView(props: PanelProps & { original: SearchEntry | undefined }): ReactElement | null {
-  const { t, searches, searchError, searchBusy, category, availability, openingFile, openError, onOpenFile, revealing, revealError, onRevealFile } = props
+  const { t, searches, searchError, searchBusy, category, openError, revealError } = props
   if (category !== 'search') return null
   if (!searches) {
     if (searchError) return <div className={classNames(styles.notice, styles.noticeError)} role="alert">{t('search.error', { error: searchError })}</div>
@@ -300,37 +309,9 @@ function SearchHistoryView(props: PanelProps & { original: SearchEntry | undefin
   const queries = entries.filter(entry => entry.mode !== 'web_fetch' || entry.error !== undefined || entry.opened === undefined)
   const opened = entries.filter(entry => entry.mode === 'web_fetch' && entry.error === undefined && entry.opened !== undefined)
   const fileHits = (entry: SearchEntry): ReactElement => {
-    // Every retained host hit stays visible and keyboard reachable; the panel no
-    // longer hides the 9th+ file behind a non-interactive cap. Duplicate names
-    // show their directory, as the delivered-file list does.
-    const occurrences = new Map<string, number>()
-    for (const path of props.original?.files ?? entry.files) occurrences.set(baseName(path), (occurrences.get(baseName(path)) ?? 0) + 1)
+    const names = fileNames(props.original?.files ?? entry.files)
     return <>
-      {entry.files.map(path => <div key={path}>
-        <div className={styles.fileHead}>
-          <button type="button" className={styles.fileButton}
-            title={path}
-            disabled={!availability.preview || openingFile === path || !onOpenFile}
-            onClick={() => { onOpenFile?.(path) }}>
-            <IconDeliverDocRegular size={16} className={styles.actionIcon} />
-            <span className={styles.rowTitle}>{baseName(path)}</span>
-          </button>
-          {onRevealFile
-            ? (
-              <button type="button" className={styles.fileReveal}
-                title={t('files.reveal')}
-                aria-label={t('files.revealAria', { name: baseName(path) })}
-                disabled={revealing === path}
-                onClick={() => { onRevealFile(path) }}>
-                {t('files.reveal')}
-              </button>
-            )
-            : null}
-        </div>
-        {(occurrences.get(baseName(path)) ?? 0) > 1
-          ? <span className={styles.filePath} title={path}>{parentPath(path)}</span>
-          : null}
-      </div>)}
+      {entry.files.map(path => <div key={path}>{fileHeading(props, names, path)}</div>)}
       {openError !== undefined && entry.files.includes(openError.path)
         ? <span className={classNames(styles.notice, styles.noticeError)} role="alert">{openFailureMessage(openError, t)}</span>
         : null}
@@ -422,7 +403,8 @@ function panelView(props: PanelProps) {
   const plans = category === 'all' || category === 'plans'
   const tasks = plans && props.availability.list && props.error === undefined ? props.result?.tasks ?? [] : []
   const files = !props.files?.unavailable ? props.files?.files ?? [] : []
-  const grouped = groupFiles(files, category).flatMap(group => group.rows)
+  const groups = groupFiles(files, category)
+  const grouped = groups.length === 1 ? groups[0]!.rows : groups.flatMap(group => group.rows)
   const history = category === 'search' && !props.searches?.unavailable ? props.searches?.searches ?? [] : []
   const hit = callId === undefined ? undefined : history.find(entry => entry.callId === callId)
   const opened = (entry: SearchEntry) => entry.mode === 'web_fetch' && entry.error === undefined && entry.opened !== undefined

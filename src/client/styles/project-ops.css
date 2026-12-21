@@ -55,7 +55,6 @@
 .po-trigger-label { display: none; white-space: nowrap; }
 @container (width > 640px) {
   .po-trigger { width: auto; }
-  .po-trigger-icon { display: none; }
   .po-trigger-label { display: inline; }
 }
 

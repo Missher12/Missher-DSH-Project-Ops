@@ -2,7 +2,7 @@
 
 **已支持 DSH（0.3.0-rc.4）** · [中文说明](README.zh.md)
 
-**Project Ops 1.1.5 supports DSH 0.3.0-rc.4**, a DSH prerelease.
+**Project Ops 1.1.6 supports DSH 0.3.0-rc.4**, a DSH prerelease.
 
 ![Project Ops · 项目工作区（品牌插画）](docs/images/cover-v2.png)
 
@@ -12,11 +12,11 @@ Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It pu
 
 ## Current state
 
-- **Project Ops 1.1.5** shows Project in a wide header and a three-line icon in a narrow one. Category buttons wrap, and the count follows your selection.
+- **Project Ops 1.1.6** shows a folder icon beside Project Files in wide headers. Only the icon remains in narrow headers. Category buttons wrap, and the count follows your selection.
 - Browse long lists by page and filter lists of more than 12 items by keyword. The panel now groups files in one pass. Small batches of distinct deliveries avoid copying long histories into WebAssembly.
 - The Rust/WASM core checks directory entries with fewer allocations. File I/O still goes through DSH. Tests on Intel macOS used isolated hosts and a scripted model for rc.4 chat and preview checks. Windows desktops, Apple Silicon and live models remain unverified.
 - One package supports DeepSeek Harness `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`. The plugin discovers tools in the current session and keeps native permission checks in place.
-- [Download 1.1.5 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.5) · [Compatibility](docs/COMPATIBILITY.md)
+- [Download 1.1.6 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.6) · [Compatibility](docs/COMPATIBILITY.md)
 
 ## What you get
 
@@ -30,7 +30,7 @@ Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It pu
 ## Use it
 
 1. Install the plugin into the target profile (see [Install](INSTALL.md)).
-2. Open a session and click **Project** or the three-line icon in the header.
+2. Open a session and click **Project Files** or the folder icon in the header.
 3. Filter by category; click a **file name** to open the native preview.
 4. Click **Show in folder** on the same row: Finder opens with the file selected; copy or drag it from there.
 5. Open Plans for the project plan and delivery record. Use **View all** or **View results** to browse a longer list.
@@ -80,7 +80,7 @@ A short **Search** tab records this session's native search output; it is separa
 ## Session header
 
 - The trigger matches the Host's session-header actions and uses `--dsw-*` theme tokens, so it follows light and dark themes.
-- The button shows **Project** when the title row is wider than 640 px. On narrower rows, including when a sidebar opens, a three-line icon keeps a 28 × 28 px target. Hover to see **Project Ops**.
+- Above 640 px the button shows a folder icon and **Project Files**. At 640 px or less the same icon stays in a 32 × 32 px button.
 - Press `Tab` to focus the button, `Enter` to open the panel and `Escape` to close it and return focus to the button.
 
 ## Verified scope
@@ -97,7 +97,7 @@ These are measured anchors, not acceptance for every platform, every Host versio
 
 ## Install and update
 
-Building a local package from the current `main` source, install, reload and removal live in [Install](INSTALL.md). Install with the desktop that matches the target profile: `dsh plugin --profile <profile> add <local.tgz>`, then reload the profile and **refresh the DSH page** to load the new client UI; confirm no load error and look for **Project** or the three-line icon in the session header. The plugin manager's detail page reads `meta.detail` from the package's `locale/<language>.json` and shows the short intro in `docs/PLUGIN_DETAIL*.md`; the GitHub README stays detailed. Never pass an old source checkout's `lib` off as the frozen package.
+Building a local package from the current `main` source, install, reload and removal live in [Install](INSTALL.md). Install with the desktop that matches the target profile: `dsh plugin --profile <profile> add <local.tgz>`, then reload the profile and **refresh the DSH page** to load the new client UI; confirm no load error and look for **Project Files** or the folder icon in the session header. The plugin manager's detail page reads `meta.detail` from the package's `locale/<language>.json` and shows the short intro in `docs/PLUGIN_DETAIL*.md`; the GitHub README stays detailed. Never pass an old source checkout's `lib` off as the frozen package.
 
 ## Rust core
 

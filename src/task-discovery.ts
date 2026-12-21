@@ -25,7 +25,6 @@ export interface ManifestReader {
 }
 
 interface ManifestContent {
-  bytes: Uint8Array
   digest: string
   name: string
   text: string
@@ -46,55 +45,6 @@ const PACKAGE_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies
 
 function diagnostic(source: DiscoveryDiagnostic['source'], code: string, message: string): DiscoveryDiagnostic {
   return { source, code, message }
-}
-
-async function readManifest(
-  reader: ManifestReader,
-  source: TaskSource,
-  name: string,
-  diagnostics: DiscoveryDiagnostic[],
-  signal?: AbortSignal,
-): Promise<ManifestContent | undefined> {
-  signal?.throwIfAborted()
-  let bytes: Uint8Array | undefined
-  try {
-    bytes = await reader.readCandidate(name, signal)
-  } catch {
-    signal?.throwIfAborted()
-    diagnostics.push(diagnostic(source, 'manifest-read-failed', `Could not read ${name.split('/').at(-1) ?? 'manifest'}.`))
-    return undefined
-  }
-  if (bytes === undefined) return undefined
-  if (bytes.byteLength > MAX_MANIFEST_BYTES) {
-    diagnostics.push(diagnostic(source, 'manifest-too-large', `${name.split('/').at(-1) ?? 'Manifest'} exceeds the 1 MiB discovery limit.`))
-    return undefined
-  }
-  try {
-    return {
-      bytes,
-      digest: createHash('sha256').update(bytes).digest('hex'),
-      name,
-      text: decoder.decode(bytes),
-    }
-  } catch {
-    signal?.throwIfAborted()
-    diagnostics.push(diagnostic(source, 'invalid-manifest', `${name.split('/').at(-1) ?? 'Manifest'} is not valid UTF-8 text.`))
-    return undefined
-  }
-}
-
-async function readFirst(
-  reader: ManifestReader,
-  source: TaskSource,
-  names: readonly string[],
-  diagnostics: DiscoveryDiagnostic[],
-  signal?: AbortSignal,
-): Promise<ManifestContent | undefined> {
-  for (const name of names) {
-    const manifest = await readManifest(reader, source, name, diagnostics, signal)
-    if (manifest !== undefined) return manifest
-  }
-  return undefined
 }
 
 function packageManagerFromField(value: unknown): PackageManager | undefined {
@@ -333,6 +283,7 @@ function linkPackageDependencies(tasks: ProjectTask[], packages: readonly Parsed
   }
   for (const pkg of packages) {
     const ownTasks = tasksByWorkspace.get(pkg.workspace) ?? []
+    if (!ownTasks.length) continue
     const reachable = new Set<string>()
     const pending = [...pkg.dependencies]
     while (pending.length > 0) {
@@ -341,16 +292,21 @@ function linkPackageDependencies(tasks: ProjectTask[], packages: readonly Parsed
       reachable.add(dependency.workspace)
       pending.push(...dependency.dependencies)
     }
+    const workspaces = [...reachable].sort()
+    const byPurpose = new Map<TaskPurpose, Set<string>>()
+    for (const name of pkg.dependencies) {
+      const dependency = byName.get(name)
+      if (!dependency) continue
+      for (const task of tasksByWorkspace.get(dependency.workspace) ?? []) {
+        if (task.automatic === false) continue
+        const ids = byPurpose.get(task.purpose) ?? new Set<string>()
+        ids.add(task.id)
+        byPurpose.set(task.purpose, ids)
+      }
+    }
     for (const own of ownTasks) {
-      own.workspaceDependencies = [...reachable].sort()
-      const dependencies = pkg.dependencies.flatMap(name => {
-        const dependency = byName.get(name)
-        if (dependency === undefined) return []
-        return (tasksByWorkspace.get(dependency.workspace) ?? [])
-          .filter(candidate => candidate.purpose === own.purpose && candidate.automatic !== false)
-          .map(candidate => candidate.id)
-      })
-      own.dependsOn = [...new Set(dependencies)].sort((left, right) => left.localeCompare(right, 'en'))
+      own.workspaceDependencies = workspaces.slice()
+      own.dependsOn = [...byPurpose.get(own.purpose) ?? []].sort((left, right) => left.localeCompare(right, 'en'))
     }
   }
 }
@@ -416,21 +372,42 @@ export async function discoverProjectTasks(
   signal?: AbortSignal,
 ): Promise<TaskDiscoveryResult> {
   const declarations = new Map<string, string>()
-  const underlying = reader
-  reader = {
-    async readCandidate(name, signal) {
-      const bytes = await underlying.readCandidate(name, signal)
-      declarations.set(name, bytes === undefined ? 'absent' : createHash('sha256').update(bytes).digest('hex'))
-      return bytes
-    },
-    lockfiles: signal => underlying.lockfiles(signal),
-    listDirectories: (path, signal) => underlying.listDirectories(path, signal),
-  }
   const diagnostics: DiscoveryDiagnostic[] = []
+  async function candidate(name: string) {
+    const bytes = await reader.readCandidate(name, signal)
+    declarations.set(name, bytes === undefined ? 'absent' : createHash('sha256').update(bytes).digest('hex'))
+    return bytes
+  }
+  // Use the digest of the very same read for both the declaration and its tasks.
+  async function readManifest(source: TaskSource, ...names: string[]): Promise<ManifestContent | undefined> {
+    for (const name of names) {
+      signal?.throwIfAborted()
+      let bytes: Uint8Array | undefined
+      try {
+        bytes = await candidate(name)
+      } catch {
+        signal?.throwIfAborted()
+        diagnostics.push(diagnostic(source, 'manifest-read-failed', `Could not read ${name.split('/').at(-1) ?? 'manifest'}.`))
+        continue
+      }
+      if (bytes === undefined) continue
+      if (bytes.byteLength > MAX_MANIFEST_BYTES) {
+        diagnostics.push(diagnostic(source, 'manifest-too-large', `${name.split('/').at(-1) ?? 'Manifest'} exceeds the 1 MiB discovery limit.`))
+        continue
+      }
+      try {
+        return { digest: declarations.get(name)!, name, text: decoder.decode(bytes) }
+      } catch {
+        signal?.throwIfAborted()
+        diagnostics.push(diagnostic(source, 'invalid-manifest', `${name.split('/').at(-1) ?? 'Manifest'} is not valid UTF-8 text.`))
+      }
+    }
+    return undefined
+  }
   for (const config of ['pnpm-lock.yaml', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'bun.lock', 'bun.lockb', '.npmrc', '.yarnrc.yml', 'tsconfig.json', 'turbo.json', 'nx.json']) {
     signal?.throwIfAborted()
     try {
-      const bytes = await reader.readCandidate(config, signal)
+      const bytes = await candidate(config)
       if (bytes !== undefined && bytes.byteLength > MAX_MANIFEST_BYTES) {
         diagnostics.push(diagnostic('all', 'config-too-large', 'Configuration exceeds the 1 MiB freshness limit.'))
       }
@@ -441,7 +418,7 @@ export async function discoverProjectTasks(
   }
   const tasks: ProjectTask[] = []
   const packages: ParsedPackage[] = []
-  const rootManifest = await readManifest(reader, 'package', 'package.json', diagnostics, signal)
+  const rootManifest = await readManifest('package', 'package.json')
   const rootPackage = rootManifest === undefined ? undefined : parsePackage(rootManifest, '.', diagnostics)
 
   let rootManager = rootPackage?.manager
@@ -467,14 +444,14 @@ export async function discoverProjectTasks(
   if (rootPackage !== undefined) {
     packages.push(rootPackage)
     tasks.push(...packageTasks(rootPackage, rootManager))
-    const pnpmWorkspace = await readManifest(reader, 'package', 'pnpm-workspace.yaml', diagnostics, signal)
+    const pnpmWorkspace = await readManifest('package', 'pnpm-workspace.yaml')
     const patterns = [
       ...workspacePatternsFromPackage(rootPackage.record),
       ...pnpmWorkspace === undefined ? [] : workspacePatternsFromPnpm(pnpmWorkspace.text, diagnostics),
     ]
     const directories = await workspaceDirectories(reader, [...new Set(patterns)], diagnostics, signal)
     for (const workspace of directories) {
-      const manifest = await readManifest(reader, 'package', `${workspace}/package.json`, diagnostics, signal)
+      const manifest = await readManifest('package', `${workspace}/package.json`)
       if (manifest === undefined) continue
       const pkg = parsePackage(manifest, workspace, diagnostics)
       if (pkg === undefined) continue
@@ -486,9 +463,9 @@ export async function discoverProjectTasks(
   const names = packages.flatMap(pkg => pkg.name === undefined ? [] : [pkg.name])
   if (new Set(names).size !== names.length) diagnostics.push(diagnostic('package', 'duplicate-package-name', 'Local package names must be unique.'))
   linkPackageDependencies(tasks, packages)
-  const makeManifest = await readFirst(reader, 'make', ['GNUmakefile', 'makefile', 'Makefile'], diagnostics, signal)
+  const makeManifest = await readManifest('make', 'GNUmakefile', 'makefile', 'Makefile')
   if (makeManifest !== undefined) tasks.push(...makeTasks(makeManifest))
-  const justManifest = await readFirst(reader, 'just', ['justfile', 'Justfile'], diagnostics, signal)
+  const justManifest = await readManifest('just', 'justfile', 'Justfile')
   if (justManifest !== undefined) tasks.push(...justTasks(justManifest))
 
   tasks.sort((left, right) => SOURCE_ORDER[left.source] - SOURCE_ORDER[right.source]

@@ -27,10 +27,11 @@ export async function sourceSnapshot(reader: SourceReader, signal: AbortSignal, 
   async function visit(path: string, depth: number): Promise<void> {
     signal.throwIfAborted()
     if (depth > SNAPSHOT_LIMITS.depth) throw new Error('source snapshot depth limit')
-    const rows: Entry[] = [...await reader.entries(path, signal)].sort((a, b) => a.name.localeCompare(b.name, 'en'))
+    const entries = await reader.entries(path, signal)
     signal.throwIfAborted()
-    // Avoid an unbounded metadata transfer on an oversized directory.
-    if (count + rows.length > SNAPSHOT_LIMITS.entries) throw new Error('source snapshot entry limit')
+    // Reject oversized directories before copying, sorting or transferring them.
+    if (count + entries.length > SNAPSHOT_LIMITS.entries) throw new Error('source snapshot entry limit')
+    const rows: Entry[] = [...entries].sort((a, b) => a.name.localeCompare(b.name, 'en'))
     count += rows.length
     const actions = rust<string>('directory', { path, outputs, rows: rows.map(row => [row.name, row.type]) })
       ?? directoryActions(rows, path, outputs)

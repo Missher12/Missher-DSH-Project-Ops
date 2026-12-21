@@ -152,7 +152,7 @@ test('opening a document reports the task and file to the preview opener', () =>
   expect(calls).toEqual([[task().id, 'READY.md']])
 })
 
-test('the single header button offers a Project label and three lines with an accessible name', () => {
+test('the single header button shows the localized project files label and native folder icon', () => {
   const ref = { current: null }
   const tree = ProjectOpsTrigger({ t, open: false, count: 3, triggerRef: ref, onToggle: () => {} })
   const trigger = elements(tree)[0]!
@@ -161,12 +161,23 @@ test('the single header button offers a Project label and three lines with an ac
   expect(props.className).toBe(styles.trigger)
   expect(props['aria-expanded']).toBe(false)
   expect(props['aria-haspopup']).toBe('dialog')
-  expect(props['aria-label']).toBe('项目方案与文件：3 项')
-  expect(text(tree).trim()).toBe('Project')
+  expect(props['aria-label']).toBe('项目文件：3 项')
+  expect(text(tree).trim()).toBe('项目文件')
   expect(withClass(tree, styles.triggerLabel)).toHaveLength(1)
   expect(elements(tree).filter(element => element.type === 'svg')).toHaveLength(1)
   expect(buttons(tree)).toHaveLength(1)
-  expect(props.title).toBe('Project Ops')
+  expect(props.title).toBe('会话文件、方案与搜索')
+  const icon = withClass(tree, styles.triggerIcon)[0]!
+  expect(icon.props).toMatchObject({ 'data-icon': 'folder-open-outline', width: 16, height: 16 })
+})
+
+test('the compact trigger keeps a localized accessible name without a loaded count', () => {
+  const tree = ProjectOpsTrigger({ t: tEn, open: true, count: undefined, triggerRef: { current: null }, onToggle: () => {} })
+  expect(text(tree).trim()).toBe('Project Files')
+  expect(buttons(tree)[0]!.props).toMatchObject({
+    'aria-expanded': true, 'aria-label': 'Project Files', title: 'Session files, plans and search',
+  })
+  expect(withClass(tree, styles.triggerIcon)).toHaveLength(1)
 })
 
 test('the panel reports loading, empty, error and truncated states distinctly', () => {
@@ -200,13 +211,24 @@ test('the panel exposes its title, refresh and close actions', () => {
   const props = surface.props as { role: string, 'aria-label': string, 'aria-busy': boolean, style: unknown, className: string }
   expect(surface.type).toBe('section')
   expect(props.role).toBe('dialog')
-  expect(props['aria-label']).toBe('Project Ops')
+  expect(props['aria-label']).toBe('项目文件')
+  expect(text(withClass(tree, styles.headerTitle)[0]!)).toBe('项目文件')
   expect(props['aria-busy']).toBe(false)
   expect(props.style).toEqual({ '--po-anchor-name': '--po-anchor-test' })
   const labels = panel.map(element => (element.props as { 'aria-label'?: string })['aria-label']).filter(Boolean)
   expect(labels).toContain('刷新')
   expect(labels).toContain('关闭')
   expect(text(tree)).toContain('1 项')
+})
+
+test('the English panel and header share one title', () => {
+  const tree = ProjectOpsPanel({
+    t: tEn, open: true, panelRef: { current: null },
+    result: { tasks: [], truncated: false }, error: undefined, busy: false, availability: AVAILABLE,
+    onRefresh: () => {}, onClose: () => {}, onOpen: () => {},
+  })
+  expect(elements(tree)[0]!.props).toMatchObject({ 'aria-label': 'Project Files' })
+  expect(text(withClass(tree, styles.headerTitle)[0]!)).toBe('Project Files')
 })
 
 test('a closed panel renders nothing at all', () => {

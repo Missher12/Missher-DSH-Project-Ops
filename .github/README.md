@@ -3,14 +3,14 @@
 <h1>Project Ops · 项目与文件</h1>
 
 <p><strong>已支持 DSH（0.3.0-rc.4）</strong></p>
-<p>Project Ops 1.1.5 为插件正式版。DSH 0.3.0-rc.4 是宿主预发布版。</p>
+<p>Project Ops 1.1.6 为插件正式版。DSH 0.3.0-rc.4 是宿主预发布版。</p>
 
 <p><img src="../docs/images/cover-v2.png" alt="Project Ops · 项目工作区（品牌插画）" width="100%"></p>
 
 <p>在会话旁查看项目方案、交付文件与搜索记录。</p>
 
 <p>
-  <a href="https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.5"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.1.5-4D6BFE?style=flat-square" alt="版本: 1.1.5"></a>
+  <a href="https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.6"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.1.6-4D6BFE?style=flat-square" alt="版本: 1.1.6"></a>
   <a href="https://github.com/Missher12/Missher-DSH-Project-Ops"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-%E4%B8%AD%E6%96%87-4D6BFE?style=flat-square" alt="文档: 中文"></a>
   <a href="https://github.com/Missher12/Missher-DSH-Project-Ops/blob/main/LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MIT-6B7280?style=flat-square" alt="许可: MIT"></a>
 </p>
@@ -22,9 +22,9 @@
 ---
 
 <!-- current-source -->
-**[下载 Project Ops 1.1.5](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.5/missher-dsh-project-ops-1.1.5.tgz)** · [SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.5/SHA256SUMS) · [更新说明](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.5)
+**[下载 Project Ops 1.1.6](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.6/missher-dsh-project-ops-1.1.6.tgz)** · [SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.6/SHA256SUMS) · [更新说明](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.6)
 
-**1.1.5 更新**　长列表的文件分类、关键词筛选和少量文件追加更快。Rust/WASM 减少了校验目录时的临时分配。实际读盘耗时仍取决于文件和设备。详见[性能对照与测试范围](../PUBLICATION.md)。
+**1.1.6 更新**　宽栏显示文件夹图标和「项目文件」，弹出面板使用同一标题。窄栏仅显示图标。保留文件预览、任务入口和历史筛选。
 
 在 Intel Mac 的隔离宿主中验证了安装与调用。rc.4 Web 聊天和预览使用本地脚本模型。Windows 桌面、Apple Silicon 和在线模型待验证。
 <!-- /current-source -->
@@ -40,7 +40,7 @@
 
 ## 快速开始
 
-1. 从 [1.1.5 发布页](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.5) 下载安装包和 `SHA256SUMS`，核对摘要。
+1. 从 [1.1.6 发布页](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.6) 下载安装包和 `SHA256SUMS`，核对摘要。
 2. 在 DSH **插件 → 添加插件** 中选择下载的 `.tgz` 文件。已有用户可更新原实例。若提示重启，请先保存工作，再重启 DSH。
 3. 点击会话顶部的 **Project**。空间不足时，入口会变成三横线图标。选择分类后，标题显示该分类的数量。
 4. 点「查看全部」或「查看结果」翻页。超过 12 项时可输入关键词筛选。按 `Esc` 逐层返回。

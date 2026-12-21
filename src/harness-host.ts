@@ -338,29 +338,17 @@ async function executeTask(ctx: Context, task: ProjectTask, args: RunArgs, exec:
   forwardNestedResult(result, exec)
 
   const jobId = backgroundJobId(result)
-  if (!background && jobId === undefined) {
-    const receipt = createReceipt({
-      task,
-      executorTool,
-      nestedCallId,
-      startedAt,
-      durationMs: Date.now() - startedAtMs,
-      result,
-    })
-    return { nestedContent: [...result.content] as unknown as JsonValue[], receipt }
-  }
-
+  const runReceipt = () => createReceipt({
+    task,
+    executorTool,
+    nestedCallId,
+    startedAt,
+    durationMs: Date.now() - startedAtMs,
+    executionMode: background || jobId !== undefined ? 'background' : 'foreground',
+    result,
+  })
   if (jobId === undefined) {
-    const receipt = createReceipt({
-      task,
-      executorTool,
-      nestedCallId,
-      startedAt,
-      durationMs: Date.now() - startedAtMs,
-      executionMode: 'background',
-      result,
-    })
-    return { nestedContent: [...result.content] as unknown as JsonValue[], receipt }
+    return { nestedContent: [...result.content] as unknown as JsonValue[], receipt: runReceipt() }
   }
   const jobs = jobsOf(ctx)
   if (!jobsUsable(surface) || jobs === undefined) {
@@ -368,21 +356,12 @@ async function executeTask(ctx: Context, task: ProjectTask, args: RunArgs, exec:
     // NOT ours to lose: the receipt keeps its id, the outcome stays `running`,
     // and the model is told precisely how to follow up. Nothing here claims the
     // background half succeeded.
-    const receipt = createReceipt({
-      task,
-      executorTool,
-      nestedCallId,
-      startedAt,
-      durationMs: Date.now() - startedAtMs,
-      executionMode: 'background',
-      result,
-    })
     return {
       nestedContent: [
         { type: 'text', text: `The Host returned native background job ${jobId} for this task. ${backgroundReason(surface)}, so Project Ops cannot collect or cancel it; use the native job tools (job_output/job_kill) if this Host exposes them.` },
         ...result.content,
       ] as unknown as JsonValue[],
-      receipt: { ...receipt, jobId, outcome: 'running' },
+      receipt: { ...runReceipt(), jobId, outcome: 'running' },
     }
   }
   let snapshot: JobView

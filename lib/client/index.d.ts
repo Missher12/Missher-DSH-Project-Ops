@@ -49,10 +49,9 @@ declare const zh: {
   readonly 'files.revealUnsupported': "此宿主不支持显示文件位置";
   readonly 'files.revealError': "无法显示位置：{error}";
   readonly 'files.truncated': "仅显示最近 1000 个文件";
-  readonly title: "Project Ops";
-  readonly 'trigger.label': "Project Ops";
-  readonly 'trigger.aria': "项目方案与文件：{count} 项";
-  readonly 'trigger.ariaEmpty': "项目方案与文件";
+  readonly title: "项目文件";
+  readonly 'trigger.hint': "会话文件、方案与搜索";
+  readonly 'trigger.aria': "项目文件：{count} 项";
   readonly refresh: "刷新";
   readonly close: "关闭";
   readonly count: "{count} 项";

@@ -70,6 +70,7 @@ declare module '@deepseek-ai/dsh-client-ui-primitives' {
   export function IconChevronDownOutlineRegular(props: IconProps): ReactElement
   export function IconCloseOutlineRegular(props: IconProps): ReactElement
   export function IconDeliverDocRegular(props: IconProps): ReactElement
+  export function IconFolderOpenOutlineRegular(props: IconProps): ReactElement
   export function IconInspectOutlineRegular(props: IconProps): ReactElement
   export function IconRefreshOutlineRegular(props: IconProps): ReactElement
 }

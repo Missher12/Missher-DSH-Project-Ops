@@ -10,11 +10,11 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 
 ## 当前状态
 
-- **Project Ops 1.1.5** 在宽栏显示 Project，窄栏显示三横线。分类按钮随宽度换行，标题显示当前筛选的数量。
+- **Project Ops 1.1.6** 在宽栏显示文件夹图标和「项目文件」，窄栏只显示文件夹图标。分类按钮随宽度换行，标题显示当前筛选的数量。
 - 长列表可分页查看。超过 12 项时可输入关键词筛选。文件按扩展名分组时只需遍历一次。少量追加文件时，插件减少了向 Rust/WASM 传递的历史记录。
 - 在 Intel Mac 的隔离宿主中验证了安装与调用。rc.4 Web 聊天和预览使用本地脚本模型。Windows 桌面、Apple Silicon 和在线模型待验证。
 - 同一安装包支持 DeepSeek Harness `0.2.2-rc.5`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3` 和 `0.3.0-rc.4`。插件按宿主提供的接口读取当前会话可用的工具，并沿用宿主的权限检查。
-- [下载 1.1.5 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.5) · [兼容性说明](docs/COMPATIBILITY.md)
+- [下载 1.1.6 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.6) · [兼容性说明](docs/COMPATIBILITY.md)
 
 ## 能做什么
 
@@ -28,7 +28,7 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 ## 快速使用
 
 1. 在目标 profile 安装并加载插件（见[安装说明](INSTALL.md)）。
-2. 打开会话，点击标题栏的 **Project** 或三横线图标。
+2. 打开会话，点击标题栏的 **项目文件**或文件夹图标。
 3. 用分类筛选文件；点**文件名**打开宿主原生预览。
 4. 点同一行的**打开位置**，访达会显示并选中该文件，之后复制文件或拖到聊天即可。
 5. 切到「方案」查看开发方案和交付记录。点「查看全部」或「查看结果」进入长列表。
@@ -78,7 +78,7 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 ## 会话顶部入口
 
 - 入口与宿主标题栏动作一致，使用 `--dsw-*` 主题变量，跟随亮/暗主题。
-- 标题行宽度超过 640 px 时显示 **Project**，收窄后仅显示三横线图标，点击区域为 28 × 28 px。打开侧栏也会触发切换。鼠标悬停显示 **Project Ops**。
+- 标题行宽度超过 640 px 时显示文件夹图标和**项目文件**。收窄至 640 px 或更窄时保留文件夹图标，点击区域为 32 × 32 px。悬停显示「会话文件、方案与搜索」。
 - 按 `Tab` 聚焦入口，`Enter` 打开面板，`Escape` 关闭面板并回到入口。
 
 ## 已核验范围
@@ -95,7 +95,7 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 
 ## 安装与更新
 
-从当前 main 源码打包、安装、重载与卸载步骤见[安装说明](INSTALL.md)。通过目标桌面匹配的 `dsh plugin --profile <目标profile> add <本地.tgz>` 安装，重载 profile 并**刷新 DSH 页面**后确认插件无加载错误、会话标题栏出现 **Project** 或三横线图标。插件管理器的详情页读取包内 `locale/<语言>.json` 的 `meta.detail`，显示简短介绍（`docs/PLUGIN_DETAIL*.md`）；GitHub 的 README 保留详细说明。不要用旧源码的 `lib` 冒充冻结包。
+从当前 main 源码打包、安装、重载与卸载步骤见[安装说明](INSTALL.md)。通过目标桌面匹配的 `dsh plugin --profile <目标profile> add <本地.tgz>` 安装，重载 profile 并**刷新 DSH 页面**后确认插件无加载错误、会话标题栏出现 **项目文件**或文件夹图标。插件管理器的详情页读取包内 `locale/<语言>.json` 的 `meta.detail`，显示简短介绍（`docs/PLUGIN_DETAIL*.md`）；GitHub 的 README 保留详细说明。不要用旧源码的 `lib` 冒充冻结包。
 
 ## Rust 核心
 

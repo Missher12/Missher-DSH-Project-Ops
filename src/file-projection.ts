@@ -28,12 +28,6 @@ function deliveredFile(state: FileState, value: unknown, updatedAt: number): Del
   return { path, updatedAt, ...(typeof file.description === 'string' ? { description: file.description.slice(0, 4000) } : {}) }
 }
 
-function prepend(view: DeliveredFiles, file: DeliveredFile): DeliveredFiles {
-  const old = view.files.find(row => row.path === file.path)
-  const files = [{ ...old, ...file }, ...view.files.filter(row => row.path !== file.path)]
-  return { files: files.slice(0, MAX_FILES), truncated: view.truncated || files.length > MAX_FILES }
-}
-
 interface DeliveryIndex { rows: [number, number][]; truncated: boolean }
 
 /** The Wasm index never receives descriptions, timestamps or private file contents. */
@@ -41,29 +35,35 @@ function addFiles(state: FileState, values: unknown[], updatedAt: number): FileS
   if (!Number.isFinite(updatedAt)) return state
   const incoming = values.map(value => deliveredFile(state, value, updatedAt)).filter(file => file !== undefined)
   if (!incoming.length) return state
-  // A short batch of distinct paths can replay in arrival order without
-  // copying the session to Wasm. Repeated paths need the full eviction history.
-  const compact = incoming.length === 1 || (incoming.length <= 4 && state.view.files.length >= 8
-    && new Set(incoming.map(file => file.path)).size === incoming.length)
+  // Short batches fit in the index without eviction. Send only the new
+  // paths, then replay accepted arrivals against a single checkpoint copy.
+  const compact = incoming.length <= 32
   const previous = compact ? [] : state.view.files
   const index = rust<DeliveryIndex>('deliveries', {
     previous: previous.map(file => file.path),
     incoming: incoming.map(file => [file.path, file.description !== undefined]), limit: MAX_FILES,
   })
-  if (!index) {
-    let view = state.view
+  if (!index || compact) {
+    // The index coalesces repeated paths. Replay their original order so a
+    // file evicted before it returns cannot inherit an old description.
+    const accepted = index && index.rows.length < incoming.length
+      ? new Set(index.rows.map(([i]) => incoming[i]!.path)) : undefined
+    let files: DeliveredFile[] | undefined
+    let truncated = state.view.truncated
     for (const file of incoming) {
-      const { path } = file
-      if (/(?:^|\/)docs\/tasks\/\d{4}-\d{2}-\d{2}-[a-z0-9-]{1,48}-[a-f0-9]{16}\/(?:PLAN|READY)\.md$/u.test(path.replaceAll('\\', '/'))) continue
-      view = prepend(view, file)
+      if (accepted && !accepted.has(file.path)) continue
+      if (!index && /(?:^|\/)docs\/tasks\/\d{4}-\d{2}-\d{2}-[a-z0-9-]{1,48}-[a-f0-9]{16}\/(?:PLAN|READY)\.md$/u.test(file.path.replaceAll('\\', '/'))) continue
+      files ??= state.view.files.slice()
+      const at = files.findIndex(row => row.path === file.path)
+      const old = files[at]
+      if (old) files.splice(at, 1)
+      files.unshift(old ? { ...old, ...file } : file)
+      if (files.length > MAX_FILES) {
+        files.pop()
+        truncated = true
+      }
     }
-    return view === state.view ? state : { ...state, view }
-  }
-  if (compact) {
-    let view = state.view
-    // Rust returns newest first, omitting owned task documents.
-    for (let i = index.rows.length - 1; i >= 0; i--) view = prepend(view, incoming[index.rows[i]![0]]!)
-    return view === state.view ? state : { ...state, view }
+    return files ? { ...state, view: { files, truncated } } : state
   }
   const rows = previous.concat(incoming)
   const files = index.rows.map(([i, d]) => {
@@ -83,11 +83,12 @@ const definition = {
     if (String(event.type) === 'deliverables/presented' && Array.isArray(data.files)) {
       return addFiles(state, data.files, event.time)
     }
-    if (event.type === 'tool/call' && typeof data.callId === 'string' && typeof data.arguments === 'string') {
+    if (event.type === 'tool/call' && (data.name === 'write' || data.name === 'edit' || data.name === 'str_replace_editor')
+      && typeof data.callId === 'string' && typeof data.arguments === 'string') {
       let args: Record<string, unknown>
       try { args = record(JSON.parse(data.arguments)) } catch { return state }
-      const path = data.name === 'write' || data.name === 'edit' ? args.file_path
-        : data.name === 'str_replace_editor' && ['create', 'str_replace', 'insert'].includes(String(args.command)) ? args.path : undefined
+      const path = data.name !== 'str_replace_editor' ? args.file_path
+        : ['create', 'str_replace', 'insert'].includes(String(args.command)) ? args.path : undefined
       if (!validPath(path)) return state
       return { ...state, pending: { ...state.pending, [data.callId]: path } }
     }

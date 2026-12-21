@@ -106,6 +106,15 @@ export function apply(ctx: Context): void {
     const service = optional.get('sidebarRight')
     return hasMethods(service, ['openResource']) ? service as Context['sidebarRight'] : undefined
   }
+  async function projection(sessionId: SessionId, signal: AbortSignal, key: string, fallback: string): Promise<unknown> {
+    const remote = optional.get('remote.session') as { projections?: (request: { sessionId: SessionId }, signal: AbortSignal) => Promise<{
+      ok: boolean; value?: { kind?: string; values: Record<string, unknown> } | null; error?: { message: string }
+    }> } | undefined
+    if (typeof remote?.projections !== 'function') return undefined
+    const response = await remote.projections({ sessionId }, signal)
+    if (!response.ok) throw new Error(response.error?.message ?? fallback)
+    return response.value?.kind === 'sequenced' ? response.value.values[key] : undefined
+  }
   ctx.effect(() => ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
     name: 'conversation.session.header.actions',
     id: '@missher/dsh-project-ops',
@@ -114,23 +123,11 @@ export function apply(ctx: Context): void {
     inject: (sessionId: SessionId): Face => ({
       surface: () => ({ list: workspaceFiles() !== undefined, preview: preview() !== undefined }),
       async files(signal): Promise<FilesResult> {
-        const remote = optional.get('remote.session') as { projections?: (request: { sessionId: SessionId }, signal: AbortSignal) => Promise<{
-          ok: boolean; value?: { kind?: string; values: Record<string, unknown> } | null; error?: { message: string }
-        }> } | undefined
-        if (typeof remote?.projections !== 'function') return { files: [], truncated: false, unavailable: true }
-        const response = await remote.projections({ sessionId }, signal)
-        if (!response.ok) throw new Error(response.error?.message ?? 'File history unavailable')
-        const value = response.value?.kind === 'sequenced' ? response.value.values[FILES_PROJECTION] : undefined
+        const value = await projection(sessionId, signal, FILES_PROJECTION, 'File history unavailable')
         return isDeliveredFiles(value) ? value : { files: [], truncated: false, unavailable: true }
       },
       async search(signal): Promise<SearchResult> {
-        const remote = optional.get('remote.session') as { projections?: (request: { sessionId: SessionId }, signal: AbortSignal) => Promise<{
-          ok: boolean; value?: { kind?: string; values: Record<string, unknown> } | null; error?: { message: string }
-        }> } | undefined
-        if (typeof remote?.projections !== 'function') return { searches: [], truncated: false, unavailable: true }
-        const response = await remote.projections({ sessionId }, signal)
-        if (!response.ok) throw new Error(response.error?.message ?? 'Search history unavailable')
-        const value = response.value?.kind === 'sequenced' ? response.value.values[SEARCH_PROJECTION] : undefined
+        const value = await projection(sessionId, signal, SEARCH_PROJECTION, 'Search history unavailable')
         return isSearchHistory(value) ? value : { searches: [], truncated: false, unavailable: true }
       },
       watchFiles(changed) {

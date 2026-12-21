@@ -34,20 +34,7 @@ const TASK_RUN = 'missher_project_ops_task_run'
 const TASK_COLLECT = 'missher_project_ops_task_collect'
 const VERIFICATION_GATE = 'missher_project_ops_verification_gate'
 const CAPABILITY_SEARCH = 'missher_project_ops_capability_search'
-interface PublicTask {
-  id: string
-  name: string
-  description: string
-  source: ProjectTask['source']
-  manifest: string
-  manifestDigest: string
-  workspace: string
-  packageName?: string
-  purpose: ProjectTask['purpose']
-  dependsOn: string[]
-  runnable: boolean
-  automatic?: boolean
-}
+type PublicTask = Pick<ProjectTask, keyof typeof TASK_SCHEMA.properties>
 
 interface TaskRunValue {
   nestedContent: JsonValue[]
@@ -55,33 +42,19 @@ interface TaskRunValue {
 }
 
 function publicTask(task: ProjectTask): PublicTask {
-  const {
-    id,
-    name: taskName,
-    description,
-    source,
-    manifest,
-    manifestDigest,
-    workspace,
-    packageName,
-    purpose,
-    dependsOn,
-    runnable,
-    automatic,
-  } = task
   return {
-    id,
-    name: taskName,
-    description,
-    source,
-    manifest,
-    manifestDigest,
-    workspace,
-    ...packageName === undefined ? {} : { packageName },
-    purpose,
-    dependsOn,
-    runnable,
-    ...automatic === undefined ? {} : { automatic },
+    id: task.id,
+    name: task.name,
+    description: task.description,
+    source: task.source,
+    manifest: task.manifest,
+    manifestDigest: task.manifestDigest,
+    workspace: task.workspace,
+    ...task.packageName === undefined ? {} : { packageName: task.packageName },
+    purpose: task.purpose,
+    dependsOn: task.dependsOn,
+    runnable: task.runnable,
+    ...task.automatic === undefined ? {} : { automatic: task.automatic },
   }
 }
 
@@ -206,6 +179,23 @@ function taskPlanTool(service: Service): ToolDefinition {
   })
 }
 
+function taskReceiptOutput() {
+  return {
+    schema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        nestedContent: { type: 'array', items: { type: 'json' }, required: true },
+        receipt: { ...RECEIPT_SCHEMA, required: true },
+      },
+    } as const,
+    render: (_args: unknown, value: unknown) => {
+      const output = value as TaskRunValue
+      return receiptContent(output.nestedContent as unknown as ContentBlock[], output.receipt)
+    },
+  }
+}
+
 function taskRunTool(service: Service): ToolDefinition {
   return defineTool({
     name: TASK_RUN,
@@ -220,20 +210,7 @@ function taskRunTool(service: Service): ToolDefinition {
       },
       waitMs: { type: 'integer', description: 'Auto-mode wait from 1 through 10000 ms; defaults to 3000.' },
     },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          nestedContent: { type: 'array', items: { type: 'json' }, required: true },
-          receipt: { ...RECEIPT_SCHEMA, required: true },
-        },
-      },
-      render: (_args, value) => {
-        const output = value as unknown as TaskRunValue
-        return receiptContent(output.nestedContent as unknown as ContentBlock[], output.receipt)
-      },
-    },
+    output: taskReceiptOutput(),
     async execute(args, exec) {
       const result = await service.run(exec, args)
       return { receipt: result.receipt, nestedContent: result.nestedContent as JsonValue[] }
@@ -253,20 +230,7 @@ function taskCollectTool(service: Service): ToolDefinition {
       startedAt: { type: 'string', required: true },
       waitMs: { type: 'integer', description: 'Optional wait from 1 through 10000 ms; omission polls immediately.' },
     },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          nestedContent: { type: 'array', items: { type: 'json' }, required: true },
-          receipt: { ...RECEIPT_SCHEMA, required: true },
-        },
-      },
-      render: (_args, value) => {
-        const output = value as unknown as TaskRunValue
-        return receiptContent(output.nestedContent as unknown as ContentBlock[], output.receipt)
-      },
-    },
+    output: taskReceiptOutput(),
     async execute(args, exec) {
       const result = await service.collect(exec, args)
       return { receipt: result.receipt, nestedContent: result.nestedContent as JsonValue[] }

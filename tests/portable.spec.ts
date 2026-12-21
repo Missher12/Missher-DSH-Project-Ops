@@ -177,3 +177,13 @@ describe('bounded source snapshot', () => {
     await expect(sourceSnapshot(reader, signal, { outputDirectories: ['../src'] })).rejects.toThrow('relative directories')
   })
 })
+
+test('rejects an oversized directory before comparing or reading its entries', async () => {
+  let compared = false
+  const rows = Array.from({ length: SNAPSHOT_LIMITS.entries + 1 }, () => ({
+    get name() { compared = true; return 'file' }, type: 'file' as const,
+  }))
+  const reader: SourceReader = { entries: async () => rows, read: async () => { throw new Error('unexpected read') } }
+  await expect(sourceSnapshot(reader, new AbortController().signal)).rejects.toThrow('entry limit')
+  expect(compared).toBe(false)
+})

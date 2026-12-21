@@ -110,3 +110,25 @@ test('small Windows batches respect immediate eviction, retained descriptions an
     ])
   } finally { await fiber.dispose() }
 })
+
+test.each([31, 32, 33])('replays %i paths without resurrecting evicted descriptions or moving task documents', async size => {
+  const { ctx, fiber } = await registry()
+  try {
+    const seed = Array.from({ length: 1000 }, (_, i) => ({ path: i + '.pdf', description: 'old' + i }))
+    const updates = [
+      { path: 'new.xlsx' }, { path: '0.pdf' }, { path: 'dir/../0.pdf' },
+      { path: '999.pdf' }, { path: './999.pdf' },
+      ...Array.from({ length: size - 5 }, () => ({ path: 'docs/tasks/2026-12-12-a-0123456789abcdef/READY.md' })),
+    ]
+    const events = [seed, updates].map((files, i) => event(i, 'deliverables/presented', { turn: i + 1, callId: 'p' + i, files }))
+    const view = ctx.sessionProjections.restore({}, events as never, 0 as never, header as never, 0 as never).snapshot.values[key]
+    expect(view?.truncated).toBe(true)
+    expect(view?.files).toHaveLength(1000)
+    expect(view?.files.slice(0, 3)).toEqual([
+      { path: '/work/999.pdf', updatedAt: 1000, description: 'old999' },
+      { path: '/work/0.pdf', updatedAt: 1000 },
+      { path: '/work/new.xlsx', updatedAt: 1000 },
+    ])
+    expect(view?.files.at(-1)?.path).toBe('/work/2.pdf')
+  } finally { await fiber.dispose() }
+})

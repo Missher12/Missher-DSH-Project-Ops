@@ -52,6 +52,36 @@ export type ProjectOpsActionProps = PropsRuntime<'conversation.session.header.ac
 /** Keyboard-reachable controls inside the panel, in document order. */
 const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
 
+/** Keep the last success for this session only, and abort superseded reads. */
+function useSessionRead<T>(
+  sessionId: string, active: boolean, read: (signal: AbortSignal) => Promise<T>, reload: number,
+  { available = true, category, fileReload }: { available?: boolean; category?: PanelCategory; fileReload?: number },
+) {
+  const [data, setData] = useState<SessionRead<T>>()
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (!active) return
+    if (!available) {
+      setData({ sessionId })
+      setBusy(false)
+      return
+    }
+    const controller = new AbortController()
+    setBusy(true)
+    setData(previous => beginRead(previous, sessionId))
+    void read(controller.signal).then(
+      value => { if (!controller.signal.aborted) { setData({ sessionId, result: value }); setBusy(false) } },
+      (reason: unknown) => {
+        if (controller.signal.aborted) return
+        setData(previous => failRead(previous, sessionId, reason instanceof Error ? reason.message : String(reason)))
+        setBusy(false)
+      },
+    )
+    return () => { controller.abort() }
+  }, [active, available, sessionId, read, reload, category, fileReload])
+  return { ...readFor(data, sessionId), busy }
+}
+
 /**
  * Render the header action.
  * @param props - locale seat, session id, and the injected read/preview face.
@@ -60,13 +90,7 @@ const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"]), input:not(:disabl
 export function ProjectOpsAction({ t, surface, list, open, files, search, watchFiles, openFile, revealFile, sessionId }: ProjectOpsActionProps) {
   const [expanded, setExpanded] = useState(false)
   const [reload, setReload] = useState(0)
-  const [taskData, setTaskData] = useState<SessionRead<TaskListResult>>()
-  const [busy, setBusy] = useState(false)
   const [category, setCategory] = useState<PanelCategory>('all')
-  const [fileData, setFileData] = useState<SessionRead<FilesResult>>()
-  const [fileBusy, setFileBusy] = useState(false)
-  const [searchData, setSearchData] = useState<SessionRead<SearchResult>>()
-  const [searchBusy, setSearchBusy] = useState(false)
   const [fileReload, setFileReload] = useState(0)
   const [openingFile, setOpeningFile] = useState<string>()
   const [openError, setOpenError] = useState<{ path: string; outcome: FileOutcome; message: string }>()
@@ -74,18 +98,6 @@ export function ProjectOpsAction({ t, surface, list, open, files, search, watchF
   const [revealError, setRevealError] = useState<{ path: string; outcome: RevealOutcome; message: string }>()
   const fileOpenController = useRef<AbortController>()
   const revealController = useRef<AbortController>()
-  // A read belongs to one session: a switch shows no stale rows, errors or
-  // count, while a background refresh keeps this session's last successful rows
-  // mounted (with their DOM nodes and focus) until the new result lands.
-  const taskRead = readFor(taskData, sessionId)
-  const fileRead = readFor(fileData, sessionId)
-  const result = taskRead?.result
-  const error = taskRead?.error
-  const fileResult = fileRead?.result
-  const fileError = fileRead?.error
-  const searchRead = readFor(searchData, sessionId)
-  const searchResult = searchRead?.result
-  const searchError = searchRead?.error
   // Observed per render: a Host that adds or drops an optional service changes
   // only the affected half of the panel, never the plugin's activation.
   const availability: PanelAvailability = surface()
@@ -99,70 +111,21 @@ export function ProjectOpsAction({ t, surface, list, open, files, search, watchF
   const anchorName = `--po-anchor-${useId().replace(/[^A-Za-z0-9_-]/gu, '')}`
   const anchorStyle = { '--po-anchor-name': anchorName } as CSSProperties
 
-  // One read per open/refresh/session: the effect's cleanup aborts the previous
-  // request, so a refresh can never race its predecessor into the panel. The
-  // last successful rows stay visible while this read runs.
-  useEffect(() => {
-    if (!expanded) return
-    // Without the workspace-files remote there is nothing to read: the panel
-    // renders the capability notice instead of a read that cannot succeed.
-    if (!canList) {
-      setTaskData({ sessionId })
-      setBusy(false)
-      return
-    }
-    const controller = new AbortController()
-    setBusy(true)
-    setTaskData(previous => beginRead(previous, sessionId))
-    void list(controller.signal).then(
-      (value) => { if (!controller.signal.aborted) { setTaskData({ sessionId, result: value }); setBusy(false) } },
-      (reason: unknown) => {
-        if (controller.signal.aborted) return
-        setTaskData(previous => failRead(previous, sessionId, reason instanceof Error ? reason.message : String(reason)))
-        setBusy(false)
-      },
-    )
-    return () => { controller.abort() }
-  }, [expanded, reload, canList, sessionId, list])
+  const { result, error, busy } = useSessionRead(sessionId, expanded, list, reload, { available: canList })
 
   useEffect(() => {
     if (!expanded) return
     return watchFiles(() => { setFileReload(value => value + 1) })
   }, [expanded, sessionId, watchFiles])
 
-  useEffect(() => {
-    // One full projections snapshot per update: the files half reads only while
-    // the files view is showing; the search tab reads its own data lazily.
-    if (!expanded || category === 'search') return
-    const controller = new AbortController()
-    setFileBusy(true)
-    setFileData(previous => beginRead(previous, sessionId))
-    void files(controller.signal).then(value => {
-      if (!controller.signal.aborted) { setFileData({ sessionId, result: value }); setFileBusy(false) }
-    }, reason => {
-      if (!controller.signal.aborted) {
-        setFileData(previous => failRead(previous, sessionId, reason instanceof Error ? reason.message : String(reason)))
-        setFileBusy(false)
-      }
-    })
-    return () => { controller.abort() }
-  }, [expanded, category, reload, fileReload, files, sessionId])
-
-  useEffect(() => {
-    if (!expanded || category !== 'search') return
-    const controller = new AbortController()
-    setSearchBusy(true)
-    setSearchData(previous => beginRead(previous, sessionId))
-    void search(controller.signal).then(value => {
-      if (!controller.signal.aborted) { setSearchData({ sessionId, result: value }); setSearchBusy(false) }
-    }, reason => {
-      if (!controller.signal.aborted) {
-        setSearchData(previous => failRead(previous, sessionId, reason instanceof Error ? reason.message : String(reason)))
-        setSearchBusy(false)
-      }
-    })
-    return () => { controller.abort() }
-  }, [expanded, category, reload, fileReload, search, sessionId])
+  // Only the visible tab fetches a projection. Changing tabs still refreshes
+  // hosts which do not expose subscription notifications.
+  const { result: fileResult, error: fileError, busy: fileBusy } = useSessionRead(
+    sessionId, expanded && category !== 'search', files, reload, { category, fileReload },
+  )
+  const { result: searchResult, error: searchError, busy: searchBusy } = useSessionRead(
+    sessionId, expanded && category === 'search', search, reload, { category, fileReload },
+  )
 
   useEffect(() => {
     setOpeningFile(undefined)

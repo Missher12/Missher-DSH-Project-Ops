@@ -70,10 +70,11 @@ function uniqueKeys(keys: string[], limit: number): [number[], number] {
   return [keep, seen.size]
 }
 
-function uniquePaths(cwd: string, values: unknown[]): { paths: string[]; truncated: boolean } {
+function uniquePaths(cwd: string, values: unknown[], grep: boolean): { paths: string[]; truncated: boolean } {
   const keys: string[] = []
   let unresolved = false
-  for (const value of values) {
+  for (const hit of values) {
+    const value = grep ? record(hit).path : hit
     const path = resolveHit(cwd, value)
     if (path !== undefined && validPath(path)) keys.push(path)
     else if (validPath(value)) unresolved = true
@@ -97,17 +98,13 @@ function uniqueSources(values: unknown[]): { sources: SearchWebSource[]; total: 
 
 /** The query text one native call carries. */
 function queryOf(mode: SearchMode, args: Record<string, unknown>): string | undefined {
-  if (mode === 'glob' || mode === 'grep') {
-    return typeof args.pattern === 'string' && args.pattern.trim() !== '' ? args.pattern.slice(0, 4000) : undefined
-  }
   if (mode === 'web_search') {
     const queries = Array.isArray(args.queries) ? args.queries.filter((query): query is string => typeof query === 'string' && query.trim() !== '') : []
     return queries.length > 0 ? queries.join(', ').slice(0, 4000) : undefined
   }
-  if (mode === 'session_search' || mode === 'session_event_search') {
-    return typeof args.query === 'string' && args.query.trim() !== '' ? args.query.slice(0, 4000) : undefined
-  }
-  return typeof args.url === 'string' && args.url.trim() !== '' ? args.url.slice(0, 4000) : undefined
+  const query = mode === 'glob' || mode === 'grep' ? args.pattern
+    : mode === 'session_search' || mode === 'session_event_search' ? args.query : args.url
+  return typeof query === 'string' && query.trim() !== '' ? query.slice(0, 4000) : undefined
 }
 
 /** The failure detail carried by one tool result, bounded and never parsed as data. */
@@ -137,15 +134,12 @@ function entryOf(
   // Session queries have no structured result metadata; record the query only.
   if (pending.mode === 'session_search' || pending.mode === 'session_event_search') return base
   const total = typeof meta.total === 'number' && Number.isFinite(meta.total) ? meta.total : undefined
-  if (pending.mode === 'glob') {
-    if (!Array.isArray(meta.paths)) return undefined
-    const { paths, truncated } = uniquePaths(pending.cwd, meta.paths)
-    return { ...base, files: paths, total: total ?? paths.length, truncated: meta.truncated === true || truncated }
-  }
-  if (pending.mode === 'grep') {
-    if (meta.shape !== 'matches' || !Array.isArray(meta.files)) return undefined
-    // Only file paths: grep hit lines stay in the session log, never in this view.
-    const { paths, truncated } = uniquePaths(pending.cwd, meta.files.map(file => record(file).path))
+  if (pending.mode === 'glob' || pending.mode === 'grep') {
+    const grep = pending.mode === 'grep'
+    const hits = grep ? meta.files : meta.paths
+    if (!Array.isArray(hits) || (grep && meta.shape !== 'matches')) return undefined
+    // Keep file paths only. Grep hit lines stay in the session log.
+    const { paths, truncated } = uniquePaths(pending.cwd, hits, grep)
     return { ...base, files: paths, total: total ?? paths.length, truncated: meta.truncated === true || truncated }
   }
   if (pending.mode === 'web_search') {
