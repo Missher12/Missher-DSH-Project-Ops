@@ -1,25 +1,25 @@
 {
   "package": "@missher/dsh-project-ops",
-  "version": "1.1.6",
-  "archive": "missher-dsh-project-ops-1.1.6.tgz",
-  "date": "2026-12-21",
-  "sha256": "10525b03acdd3b18d0c7bed10964d86a92be424a57f361aba02aaa570cab1557",
-  "bytes": 1958915,
+  "version": "1.1.7",
+  "archive": "missher-dsh-project-ops-1.1.7.tgz",
+  "date": "2026-12-25",
+  "sha256": "31ede0729d3ff42f2764bbd76be1f249de81e5c0f098e52c5046ff2081838e29",
+  "bytes": 1960168,
   "runtimeFiles": {
-    "lib/agent-guidance-1L6ar4pc.js": "b6f9d69e38b0b455d15756851af5e80c224ef88989ba84f231b0ca2665be784d",
-    "lib/browser/client.js": "efbfeb9cc678b7f41f8baa8441a3f31ed32f2dfbbfd4e891b4490f4944c5f1cd",
-    "lib/cordis.js": "a08414cd317c80da8d9be5cf2f972533b23fd61e2781e1b145ef32df6bbe2c5f",
-    "lib/client/index.js": "861b8bd529e08df1b28ee6ff32879efb57f1d56c88fd43842a1ac87848a585eb",
-    "lib/index.js": "57b7096f9b00a9e5a2f704d5c7192a73e5fdb1c960ea89d647272a8b6556c7fa",
+    "lib/agent-guidance-Cp4-k-bC.js": "ff4abea30d3c0fa4c8dff29c04d73a862040356b7acc683a1009173aa7c24778",
+    "lib/browser/client.js": "134ed4fe80d26a38a5871eb5bdd5fd99d02285b2424d36a2a64309f99aa482f5",
+    "lib/cordis.js": "f49029ef27ed530ccfc5b88293e449cc44f4d8abefdf6571c0b15660012b2bde",
+    "lib/client/index.js": "a90f8fa632d8d01b5eafbde2f7e6adba2055a59f1f142d783040015d1e2a6982",
+    "lib/index.js": "e1bf3a9ccad8790e08be3d316324f7f0fe7243f9496ea83296d82af1f9e3bba7",
     "lib/search-history-C2O3jWLn.js": "3d5b05d1e6b5a04017b20de6ccb00003733f85c2f603fee9261285bcfabd64c8",
-    "lib/cordis.d.ts": "7cb0a7b7c1277f0caa43408b7bbf3cfc3b4321964861dce402c02eed8cbeb49a",
+    "lib/cordis.d.ts": "dd6b3e800055a73a57ecbef5b9d86bb44b983a684817875bc676c08783bf7665",
     "lib/client/index.d.ts": "9f6a0cd586c8281bc088601752689e029eb9b00faa8ee5d5513f067296a91f13",
     "lib/index.d.ts": "36adfa8ad896593fdfd884d2768b355322c9b7aa9eda591eb63312eec94ea5d7",
     "lib/project-ops.wasm": "7b08633533eb8f439572df49f109d74e02028c7545e9108d63077103954eb845"
   },
   "release": {
-    "tag": "v1.1.6",
+    "tag": "v1.1.7",
     "branch": "main",
-    "url": "https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.6"
+    "url": "https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.7"
   }
 }

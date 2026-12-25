@@ -132,3 +132,18 @@ test.each([31, 32, 33])('replays %i paths without resurrecting evicted descripti
     expect(view?.files.at(-1)?.path).toBe('/work/2.pdf')
   } finally { await fiber.dispose() }
 })
+
+test('workspace moves apply to new files, not earlier writes waiting for confirmation', async () => {
+  const { ctx, fiber } = await registry()
+  try {
+    const events = [
+      event(0, 'workspace-root/change', { cwd: '/next' }),
+      event(1, 'tool/call', { name: 'write', callId: 'p', arguments: JSON.stringify({ file_path: 'prev.xlsx' }) }),
+      event(2, 'workspace-root/change', { cwd: '/final' }),
+      event(3, 'tool/result', { message: { source: { callId: 'p' } } }, 'append'),
+      event(4, 'deliverables/presented', { files: [{ path: 'new.csv' }] }),
+    ]
+    const view = ctx.sessionProjections.restore({}, events as never, 0 as never, header as never, 0 as never).snapshot.values[key]
+    expect(view?.files.map(file => file.path)).toEqual(['/final/new.csv', '/next/prev.xlsx'])
+  } finally { await fiber.dispose() }
+})

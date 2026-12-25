@@ -79,7 +79,7 @@ function useSessionRead<T>(
     )
     return () => { controller.abort() }
   }, [active, available, sessionId, read, reload, category, fileReload])
-  return { ...readFor(data, sessionId), busy }
+  return { ...readFor(data, sessionId), busy: active && busy }
 }
 
 /**
@@ -115,7 +115,12 @@ export function ProjectOpsAction({ t, surface, list, open, files, search, watchF
 
   useEffect(() => {
     if (!expanded) return
-    return watchFiles(() => { setFileReload(value => value + 1) })
+    // Coalesce bursts, but never debounce indefinitely during a long run.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stop = watchFiles(() => {
+      timer ??= setTimeout(() => { timer = undefined; setFileReload(value => value + 1) }, 32)
+    })
+    return () => { clearTimeout(timer); stop() }
   }, [expanded, sessionId, watchFiles])
 
   // Only the visible tab fetches a projection. Changing tabs still refreshes
@@ -135,6 +140,8 @@ export function ProjectOpsAction({ t, surface, list, open, files, search, watchF
     return () => {
       fileOpenController.current?.abort()
       revealController.current?.abort()
+      fileOpenController.current = undefined
+      revealController.current = undefined
     }
   }, [expanded, sessionId])
 

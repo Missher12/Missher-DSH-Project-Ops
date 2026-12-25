@@ -696,3 +696,19 @@ describe('Project Ops Cordis plugin', () => {
     expect(listed.content[0]).toMatchObject({ type: 'text', text: expect.stringContaining('FileSystem service does not expose lstat') })
   })
 })
+
+test('document tool cards use the same name as the session header', async () => {
+  const cwd = workspace()
+  const { ctx, fiber } = await setup(cwd)
+  const owner = agent(cwd)
+  registerAgent(ctx, owner)
+  try {
+    const read = ctx.tools.get('missher_project_ops_document_read', owner)
+    const write = ctx.tools.get('missher_project_ops_document_write', owner)
+    const finish = { action: 'finish', data: {} }
+    expect(read?.presentCall?.({})).toMatchObject({ title: '项目文件 · 查看方案 / 查看交付' })
+    expect(write?.presentCall?.({ action: 'begin', data: {} })).toMatchObject({ title: '项目文件 · 维护方案' })
+    expect(write?.presentCall?.(finish)).toMatchObject({ title: '项目文件 · 记录交付' })
+    expect(write?.presentResult?.(finish, { isError: false, content: [], meta: 'needs_checks' })).toMatchObject({ title: '项目文件 · 待补验收项' })
+  } finally { await fiber.dispose() }
+})

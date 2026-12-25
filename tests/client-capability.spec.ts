@@ -249,3 +249,28 @@ test('a Host without the reveal Remote reports unsupported and keeps the panel u
   // Only the reveal action is affected: the entry itself still renders.
   expect(face.surface()).toEqual({ list: true, preview: false })
 })
+
+test('a cancelled root listing cannot trigger child reads or publish an empty success', async () => {
+  const ctrl = new AbortController()
+  let calls = 0
+  const fixture = await clientFixture({ 'remote.workspaceFiles': { ...filesFace(), list: async () => {
+    calls++
+    ctrl.abort()
+    return { ok: true, value: { entries: [], truncated: false } }
+  } } })
+  try {
+    await expect(fixture.entry()!.inject('session').list(ctrl.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(calls).toBe(1)
+  } finally { await fixture.fiber.dispose() }
+})
+
+test('task selection keeps the last 100 valid directory names, in reverse order', async () => {
+  const rows = Array.from({ length: 101 }, (_, i) => ({ name: '2026-12-25-task-' + i + '-0123456789abcdef', type: 'directory' }))
+  const fixture = await clientFixture({ 'remote.workspaceFiles': { ...filesFace(), list: async (_s: string, path: string) => ({
+    ok: true, value: { entries: path === 'docs/tasks' ? [...rows, { type: 'directory', name: 'skip' }] : [], truncated: false },
+  }) } })
+  try {
+    const result = await fixture.entry()!.inject('session').list(new AbortController().signal)
+    expect(result).toMatchObject({ tasks: rows.slice(1).reverse().map(row => ({ id: row.name })), truncated: true })
+  } finally { await fixture.fiber.dispose() }
+})

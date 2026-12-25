@@ -35,10 +35,11 @@ const windowsPath = (path: string) => /^[a-z]:[\\/]|^\\\\/iu.test(path)
 async function finalFiles(fs: FileSystem, turn: DeliveryTurn, signal: AbortSignal): Promise<NativeDelivery['files']> {
   const { cwd, directory, presented } = turn
   const options = { cwd, signal }
-  const seen = new Set(presented)
+  const seen = new Set<string>()
   let prefix = ''
   for (const segment of directory.split('/')) {
     prefix = prefix ? `${prefix}/${segment}` : segment
+    signal.throwIfAborted()
     if ((await fs.lstat(prefix, options, signal))?.type !== 'directory') return []
   }
   const root = await fs.resolve('.', options)
@@ -51,11 +52,12 @@ async function finalFiles(fs: FileSystem, turn: DeliveryTurn, signal: AbortSigna
   const indices = rust<number[]>('finalNames', names) ?? names.flatMap((name, i) =>
     !name || name.startsWith('.') || /[\\/\u0000-\u001f]/u.test(name) || /(?:\.part|\.tmp|~)$/iu.test(name) ? [] : [i])
   for (const index of indices) {
+    signal.throwIfAborted()
     const entry = entries[index]!
     if (!fs.contains(target, entry.target)) continue
     if ((await fs.lstat(`${directory}/${entry.name}`, options, signal))?.type !== 'file') continue
     const path = fs.processPath(entry.target)
-    if (!path || path.length > 4096 || /[\u0000-\u001f]/u.test(path) || seen.has(path)) continue
+    if (!path || path.length > 4096 || /[\u0000-\u001f]/u.test(path) || presented.has(path) || seen.has(path)) continue
     seen.add(path)
     files.push({ path })
     if (files.length >= MAX_DELIVERED_FILES) break
@@ -135,8 +137,12 @@ export function registerAutoDelivery(ctx: Context): void {
     const signal = AbortSignal.any([lifetime.signal, state.controller.signal, turnSignal, AbortSignal.timeout(5000)])
     try {
       if (signal.aborted) return
-      const files = await finalFiles(ctx.fs, turn, signal)
-      if (!files.length || signal.aborted || agent.inbox.nextStep.length > 0) return
+      const scanned = await finalFiles(ctx.fs, turn, signal)
+      // A turn can end, be superseded, or receive a manual presentation
+      // while a slow directory scan is in flight. Recheck at publication.
+      if (signal.aborted || state.turn !== turn || turn.incomplete || agent.inbox.nextStep.length > 0) return
+      const files = scanned.filter(file => !turn.presented.has(file.path))
+      if (!files.length) return
       const append = session.append as unknown as (type: 'deliverables/presented', data: NativeDelivery) => void
       append.call(session, 'deliverables/presented', { turn: turn.number, callId: `project-ops:auto:${turn.number}`, files })
     } catch (error) {

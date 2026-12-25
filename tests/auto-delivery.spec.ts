@@ -95,3 +95,20 @@ test('keeps cancelled work and another turn’s files out of a completed deliver
     expect(f.deliveries.get(a)).toBeUndefined()
   } finally { await f.dispose() }
 })
+
+test.each(['manual', 'ended', 'parallel'] as const)('automatic delivery rechecks a %s change during the scan', async mode => {
+  const f = await setup()
+  try {
+    const session = f.newSession()
+    const path = join(await f.begin(session), 'sheet.csv')
+    writeFileSync(path, 'one')
+    const inFlight = f.stopping(session)
+    if (mode === 'manual') {
+      const present = session.append.bind(session) as unknown as (kind: string, value: Delivery) => void
+      present('deliverables/presented', { turn: 1, callId: 'manual', files: [{ path }] })
+    } else if (mode === 'ended') session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+    else await f.stopping(session)
+    await inFlight
+    expect(f.deliveries.get(session) ?? []).toHaveLength(mode === 'ended' ? 0 : 1)
+  } finally { await f.dispose() }
+})

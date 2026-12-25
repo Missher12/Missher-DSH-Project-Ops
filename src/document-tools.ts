@@ -19,7 +19,7 @@ export function registerDocumentTools(ctx: Context, service: ProjectOpsService<T
       const saved = await store.get(args.taskId, exec)
       return { ...store.planSummary(saved.record, saved.readyValid), plan: { ...saved.record.plan }, planMarkdown: saved.plan.content!, readyMarkdown: saved.readyValid ? saved.ready.content! : null }
     },
-    presentCall: () => ({ card: 'generic', title: 'Project Ops · 查看方案 / 查看交付' }),
+    presentCall: () => ({ card: 'generic', title: '项目文件 · 查看方案 / 查看交付' }),
   }))
   ctx.tools.register(defineTool({
     name: 'missher_project_ops_document_write',
@@ -64,9 +64,9 @@ export function registerDocumentTools(ctx: Context, service: ProjectOpsService<T
         }
       }
     },
-    presentCall: args => ({ card: 'generic', title: `Project Ops · ${args.action === 'finish' ? '记录交付' : '维护方案'}` }),
+    presentCall: args => ({ card: 'generic', title: `项目文件 · ${args.action === 'finish' ? '记录交付' : '维护方案'}` }),
     presentResult: (_args, result) => !result.isError && result.meta === 'needs_checks'
-      ? { card: 'generic', title: 'Project Ops · 待补验收项', content: [{ type: 'text', text: '交付记录尚未保存，需按方案逐项核对。' }] }
+      ? { card: 'generic', title: '项目文件 · 待补验收项', content: [{ type: 'text', text: '交付记录尚未保存，需按方案逐项核对。' }] }
       : undefined,
   }))
 }

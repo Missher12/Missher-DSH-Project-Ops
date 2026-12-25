@@ -167,7 +167,7 @@ export const searchProjection = {
   init: (header: { cwd?: string }) => ({ cwd: header.cwd ?? '', pending: {}, view: { searches: [], truncated: false } }),
   apply(state, event) {
     const data = record(event.data)
-    if (String(event.type) === 'working-directory/change' && typeof data.cwd === 'string') {
+    if ((String(event.type) === 'workspace-root/change' || String(event.type) === 'working-directory/change') && typeof data.cwd === 'string') {
       // Search tools display relative hits against the call-time working directory.
       return { ...state, cwd: data.cwd }
     }

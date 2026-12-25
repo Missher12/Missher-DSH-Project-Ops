@@ -231,7 +231,7 @@ declare class ProjectOpsService<Call = unknown> {
 //#endregion
 //#region src/source-snapshot.d.ts
 interface SourceReader {
-  entries(path: string, signal: AbortSignal): Promise<readonly {
+  entries(path: string, signal: AbortSignal, remaining?: number): Promise<readonly {
     name: string;
     type: 'file' | 'directory' | 'unsupported';
   }[]>;

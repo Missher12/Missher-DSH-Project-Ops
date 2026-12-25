@@ -1,8 +1,8 @@
 import { rust } from './rust-core.ts'
-import { createHash } from 'node:crypto'
+import { createHash, hash as digest } from 'node:crypto'
 
 export interface SourceReader {
-  entries(path: string, signal: AbortSignal): Promise<readonly { name: string; type: 'file' | 'directory' | 'unsupported' }[]>
+  entries(path: string, signal: AbortSignal, remaining?: number): Promise<readonly { name: string; type: 'file' | 'directory' | 'unsupported' }[]>
   read(path: string, maxBytes: number, signal: AbortSignal): Promise<Uint8Array>
 }
 
@@ -27,7 +27,7 @@ export async function sourceSnapshot(reader: SourceReader, signal: AbortSignal, 
   async function visit(path: string, depth: number): Promise<void> {
     signal.throwIfAborted()
     if (depth > SNAPSHOT_LIMITS.depth) throw new Error('source snapshot depth limit')
-    const entries = await reader.entries(path, signal)
+    const entries = await reader.entries(path, signal, SNAPSHOT_LIMITS.entries - count)
     signal.throwIfAborted()
     // Reject oversized directories before copying, sorting or transferring them.
     if (count + entries.length > SNAPSHOT_LIMITS.entries) throw new Error('source snapshot entry limit')
@@ -67,7 +67,7 @@ export async function sourceSnapshot(reader: SourceReader, signal: AbortSignal, 
         const limit = i - first > 1 ? row.size! : SNAPSHOT_LIMITS.fileBytes
         const data = await reader.read(child(first + offset), limit, signal)
         if (data.byteLength > limit) throw new Error('source snapshot byte limit')
-        return { length: data.byteLength, digest: createHash('sha256').update(data).digest() }
+        return { length: data.byteLength, digest: digest('sha256', data, 'buffer') }
       }))
       signal.throwIfAborted()
       for (const [offset, result] of reads.entries()) {

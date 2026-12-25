@@ -170,48 +170,58 @@ export function apply(ctx: Context): void {
       async list(signal): Promise<TaskListResult> {
         const files = workspaceFiles()
         if (files === undefined) throw new Error('the workspace-files remote (remote.workspaceFiles.list/readBytes) is unavailable on this Host')
+        signal.throwIfAborted()
         const root = await files.list(sessionId, 'docs/tasks', signal)
+        signal.throwIfAborted()
         if (!root.ok) {
           if (root.error.code === 'workspace-file/not-found') return { tasks: [], truncated: false }
           throw new Error(root.error.message)
         }
-        const dirs = root.value.entries
-          .filter(row => row.type === 'directory' && TASK_DIRECTORY.test(row.name))
-          .reverse()
+        const selected: string[] = []
+        let truncated = root.value.truncated
+        const entries = root.value.entries
+        for (let i = entries.length - 1; i >= 0; i--) {
+          const row = entries[i]!
+          if (row.type !== 'directory' || !TASK_DIRECTORY.test(row.name)) continue
+          if (selected.length === TASK_LIMIT) { truncated = true; break }
+          selected.push(row.name)
+        }
         const tasks: TaskLink[] = []
         // Four requests at most in flight; one inaccessible task does not hide the others.
-        const selected = dirs.slice(0, TASK_LIMIT)
         let cursor = 0
         await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, selected.length) }, async () => {
           while (cursor < selected.length) {
             const index = cursor++
             const dir = selected[index]!
             signal.throwIfAborted()
-            const path = `docs/tasks/${dir.name}`
+            const path = `docs/tasks/${dir}`
             let plan = false
             let ready = false
             try {
               const children = await files.list(sessionId, path, signal)
+              signal.throwIfAborted()
               if (!children.ok) throw new Error(children.error.message)
               plan = children.value.entries.some(row => row.type === 'file' && row.name === 'PLAN.md')
               ready = children.value.entries.some(row => row.type === 'file' && row.name === 'READY.md')
               const read = async (file: string, exists: boolean) => {
                 if (!exists) return undefined
                 const response = await files.readBytes(sessionId, `${path}/${file}`, { range: { offset: 0, length: 128 * 1024 } }, signal)
+                signal.throwIfAborted()
                 if (!response.ok || !response.value.eof) throw new Error('Document unavailable or too large')
                 return new TextDecoder('utf-8', { fatal: true }).decode(response.value.data)
               }
               const planText = await read('PLAN.md', plan)
               const readyText = await read('READY.md', ready)
-              const status = await documentStatus(dir.name, planText, readyText)
-              tasks[index] = { id: dir.name, plan, ready, ...status }
+              const status = await documentStatus(dir, planText, readyText)
+              tasks[index] = { id: dir, plan, ready, ...status }
             } catch {
               signal.throwIfAborted()
-              tasks[index] = { id: dir.name, plan, ready, delivery: 'inspect' }
+              tasks[index] = { id: dir, plan, ready, delivery: 'inspect' }
             }
           }
         }))
-        return { tasks, truncated: root.value.truncated || dirs.length > TASK_LIMIT }
+        signal.throwIfAborted()
+        return { tasks, truncated }
       },
       open: (task, file) => {
         // The panel disables both actions when the preview is absent; this guard

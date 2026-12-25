@@ -30,41 +30,82 @@ function deliveredFile(state: FileState, value: unknown, updatedAt: number): Del
 
 interface DeliveryIndex { rows: [number, number][]; truncated: boolean }
 
-/** The Wasm index never receives descriptions, timestamps or private file contents. */
+// A live fold can hand its ordered index to the next immutable checkpoint.
+// Replays, forks and restored checkpoints can always rebuild it from the view.
+// Never keep an index per event, or retain a session after the view is gone.
+const live = new WeakMap<DeliveredFiles, Map<string, DeliveredFile>>()
+const managed = /(?:^|[\\/])docs[\\/]tasks[\\/]\d{4}-\d{2}-\d{2}-[a-z0-9-]{1,48}-[a-f0-9]{16}[\\/](?:PLAN|READY)\.md$/u
+
+function merge(state: FileState, incoming: DeliveredFile[]): FileState {
+  let ordered = live.get(state.view)
+  // A restored large snapshot may receive just one update. Copy it once
+  // instead of first rebuilding an index that may never be reused.
+  if (!ordered && state.view.files.length > 64 && incoming.length <= 2) {
+    let files: DeliveredFile[] | undefined
+    let truncated = state.view.truncated
+    for (const file of incoming) {
+      if (managed.test(file.path)) continue
+      files ??= state.view.files.slice()
+      const at = files.findIndex(row => row.path === file.path)
+      if (at >= 0) {
+        const old = files[at]!
+        if (file.description === undefined && old.description !== undefined) file.description = old.description
+        files.splice(at, 1)
+      } else if (files.length === MAX_FILES) {
+        files.pop()
+        truncated = true
+      }
+      files.unshift(file)
+    }
+    return files ? { ...state, view: { files, truncated } } : state
+  }
+  if (!ordered) {
+    ordered = new Map()
+    const previous = state.view.files
+    for (let i = previous.length - 1; i >= 0; i--) ordered.set(previous[i]!.path, previous[i]!)
+  }
+  let truncated = state.view.truncated
+  let changed = false
+  for (const file of incoming) {
+    if (managed.test(file.path)) continue
+    changed = true
+    const old = ordered.get(file.path)
+    if (old) {
+      ordered.delete(file.path)
+      if (file.description === undefined && old.description !== undefined) file.description = old.description
+    } else if (ordered.size === MAX_FILES) {
+      ordered.delete(ordered.keys().next().value!)
+      truncated = true
+    }
+    ordered.set(file.path, file)
+  }
+  if (!changed) return state
+  live.delete(state.view)
+  const files = new Array<DeliveredFile>(ordered.size)
+  let end = files.length
+  for (const row of ordered.values()) files[--end] = row
+  const view = { files, truncated }
+  live.set(view, ordered)
+  return { ...state, view }
+}
+
+/** Keep the Rust batch path for imports, without serializing incremental events. */
 function addFiles(state: FileState, values: unknown[], updatedAt: number): FileState {
   if (!Number.isFinite(updatedAt)) return state
-  const incoming = values.map(value => deliveredFile(state, value, updatedAt)).filter(file => file !== undefined)
+  const incoming: DeliveredFile[] = []
+  for (const value of values) {
+    const file = deliveredFile(state, value, updatedAt)
+    if (file) incoming.push(file)
+  }
   if (!incoming.length) return state
-  // Short batches fit in the index without eviction. Send only the new
-  // paths, then replay accepted arrivals against a single checkpoint copy.
-  const compact = incoming.length <= 32
-  const previous = compact ? [] : state.view.files
+  if (incoming.length <= 32) return merge(state, incoming)
+  const previous = state.view.files
   const index = rust<DeliveryIndex>('deliveries', {
     previous: previous.map(file => file.path),
     incoming: incoming.map(file => [file.path, file.description !== undefined]), limit: MAX_FILES,
   })
-  if (!index || compact) {
-    // The index coalesces repeated paths. Replay their original order so a
-    // file evicted before it returns cannot inherit an old description.
-    const accepted = index && index.rows.length < incoming.length
-      ? new Set(index.rows.map(([i]) => incoming[i]!.path)) : undefined
-    let files: DeliveredFile[] | undefined
-    let truncated = state.view.truncated
-    for (const file of incoming) {
-      if (accepted && !accepted.has(file.path)) continue
-      if (!index && /(?:^|\/)docs\/tasks\/\d{4}-\d{2}-\d{2}-[a-z0-9-]{1,48}-[a-f0-9]{16}\/(?:PLAN|READY)\.md$/u.test(file.path.replaceAll('\\', '/'))) continue
-      files ??= state.view.files.slice()
-      const at = files.findIndex(row => row.path === file.path)
-      const old = files[at]
-      if (old) files.splice(at, 1)
-      files.unshift(old ? { ...old, ...file } : file)
-      if (files.length > MAX_FILES) {
-        files.pop()
-        truncated = true
-      }
-    }
-    return files ? { ...state, view: { files, truncated } } : state
-  }
+  if (!index) return merge(state, incoming)
+  live.delete(state.view)
   const rows = previous.concat(incoming)
   const files = index.rows.map(([i, d]) => {
     const current = rows[i]!
@@ -80,6 +121,16 @@ const definition = {
   init: header => ({ cwd: header.cwd ?? '', pending: {}, view: { files: [], truncated: false } }),
   apply(state, event) {
     const data = record(event.data)
+    if (String(event.type) === 'workspace-root/change' && typeof data.cwd === 'string') {
+      // A relative write already in flight belongs to its original workspace.
+      const pending = { ...state.pending }
+      for (const id of Object.keys(pending)) {
+        const resolved = deliveredFile(state, { path: pending[id] }, event.time)
+        if (resolved) pending[id] = resolved.path
+        else delete pending[id]
+      }
+      return { ...state, cwd: data.cwd, pending }
+    }
     if (String(event.type) === 'deliverables/presented' && Array.isArray(data.files)) {
       return addFiles(state, data.files, event.time)
     }

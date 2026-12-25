@@ -203,13 +203,18 @@ function revealMessage(revealError: { outcome: RevealOutcome; message: string },
   return t('files.revealError', { error: revealError.message })
 }
 
+const nameIndex = new WeakMap<readonly (DeliveredFile | string)[], Map<string, number>>()
+
 /** Count across the whole result so same-name files on other pages stay distinguishable. */
 function fileNames(rows: readonly (DeliveredFile | string)[]) {
+  const cached = nameIndex.get(rows)
+  if (cached) return cached
   const names = new Map<string, number>()
   for (const row of rows) {
     const name = baseName(typeof row === 'string' ? row : row.path)
     names.set(name, (names.get(name) ?? 0) + 1)
   }
+  if (rows.length > 32) nameIndex.set(rows, names)
   return names
 }
 
@@ -394,6 +399,21 @@ function Drill({ label, count, focusKey, onClick }: {
   </div>
 }
 
+// One immutable response is reused while navigating, editing the filter and
+// changing focus. A fresh Host read supplies a new array, never a time-based cache.
+const pageIndex = new WeakMap<DeliveredFile[], Map<PanelCategory, DeliveredFile[]>>()
+function orderedFiles(files: DeliveredFile[], category: PanelCategory): DeliveredFile[] {
+  if (category === 'plans' || category === 'search' || !files.length) return []
+  let index = pageIndex.get(files)
+  if (!index) {
+    const groups = groupFiles(files, 'all')
+    index = new Map(groups.map(group => [group.kind, group.rows]))
+    index.set('all', ([] as DeliveredFile[]).concat(...groups.map(group => group.rows)))
+    pageIndex.set(files, index)
+  }
+  return index.get(category) ?? []
+}
+
 /** Keep the order of the rendered groups when a page crosses group boundaries. */
 function panelView(props: PanelProps) {
   const { navigation, category = 'all' } = props
@@ -403,15 +423,14 @@ function panelView(props: PanelProps) {
   const plans = category === 'all' || category === 'plans'
   const tasks = plans && props.availability.list && props.error === undefined ? props.result?.tasks ?? [] : []
   const files = !props.files?.unavailable ? props.files?.files ?? [] : []
-  const groups = groupFiles(files, category)
-  const grouped = groups.length === 1 ? groups[0]!.rows : groups.flatMap(group => group.rows)
+  const grouped = orderedFiles(files, category)
   const history = category === 'search' && !props.searches?.unavailable ? props.searches?.searches ?? [] : []
   const hit = callId === undefined ? undefined : history.find(entry => entry.callId === callId)
   const opened = (entry: SearchEntry) => entry.mode === 'web_fetch' && entry.error === undefined && entry.opened !== undefined
   const queries = callId === undefined ? [...history.filter(entry => !opened(entry)), ...history.filter(opened)] : []
   const items = !term ? grouped : grouped.filter(file => matches(file.path) || matches(file.description))
-  const links = tasks.filter(task => matches(task.title) || matches(task.id))
-  const searches = queries.filter(entry => matches(entry.query) || matches(entry.opened)
+  const links = !term ? tasks : tasks.filter(task => matches(task.title) || matches(task.id))
+  const searches = !term ? queries : queries.filter(entry => matches(entry.query) || matches(entry.opened)
     || entry.files.some(matches) || entry.sources.some(source => matches(source.title) || matches(source.url)))
   const paths = hit?.files.filter(matches) ?? []
   const sources = hit?.sources.filter(source => matches(source.title) || matches(source.url)) ?? []

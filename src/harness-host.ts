@@ -8,7 +8,7 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { ProjectTask } from './contracts.ts'
 import type { ProjectOpsHost, RunArgs, CollectArgs, ExecutionResult } from './project-ops.ts'
 import { MAX_MANIFEST_BYTES, type ManifestReader } from './task-discovery.ts'
-import { sourceSnapshot, type SourceReader } from './source-snapshot.ts'
+import { SNAPSHOT_LIMITS, sourceSnapshot, type SourceReader } from './source-snapshot.ts'
 import { commandFor, createJobReceipt, createReceipt, type ExecutorTool, type ReceiptResult } from './task-execution.ts'
 /**
  * Identity brands.
@@ -441,12 +441,35 @@ class HarnessSourceReader implements SourceReader {
     if ((await this.fs.lstat(path, { cwd: this.cwd }, signal))?.type === 'symlink') throw new Error('source symlink unsupported')
     return target
   }
-  async entries(path: string, signal: AbortSignal) {
+  async entries(path: string, signal: AbortSignal, remaining: number = SNAPSHOT_LIMITS.entries) {
     const rows = await this.fs.listDir(await this.target(path, signal), signal)
-    return Promise.all(rows.map(async row => {
-      const info = await this.fs.lstat(path === '.' ? row.name : `${path}/${row.name}`, { cwd: this.cwd }, signal)
-      return { name: row.name, ...(info?.size === undefined ? {} : { size: info.size }), type: info?.type === 'file' ? 'file' as const : info?.type === 'directory' ? 'directory' as const : 'unsupported' as const }
-    }))
+    signal.throwIfAborted()
+    if (rows.length > remaining) throw new Error('source snapshot entry limit')
+    // Never fan out one promise per directory entry. Drain outstanding calls
+    // on error or cancellation, retaining the Host order for collating ties.
+    const infoAt = async (name: string) => {
+      const info = await this.fs.lstat(path === '.' ? name : `${path}/${name}`, { cwd: this.cwd }, signal)
+      return { name, size: info?.size, type: info?.type === 'file' ? 'file' as const : info?.type === 'directory' ? 'directory' as const : 'unsupported' as const }
+    }
+    const result = new Array<Awaited<ReturnType<typeof infoAt>>>(rows.length)
+    let cursor = 0
+    let stopped = false
+    async function scan() {
+      try {
+        while (!stopped && cursor < rows.length) {
+          signal.throwIfAborted()
+          const i = cursor++
+          result[i] = await infoAt(rows[i]!.name)
+        }
+      } catch (error) {
+        stopped = true
+        throw error
+      }
+    }
+    const workers = await Promise.allSettled(Array.from({ length: Math.min(16, rows.length) }, scan))
+    signal.throwIfAborted()
+    for (const worker of workers) if (worker.status === 'rejected') throw worker.reason
+    return result
   }
   async read(path: string, maxBytes: number, signal: AbortSignal) {
     const info = await this.fs.lstat(path, { cwd: this.cwd }, signal)

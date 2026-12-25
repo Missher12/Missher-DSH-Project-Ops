@@ -188,3 +188,16 @@ test('replay is deterministic and one session never inherits another session sea
     expect(restore(ctx, [], header('other-session'))).toEqual({ searches: [], truncated: false })
   } finally { await fiber.dispose() }
 })
+
+test('relative search hits retain the workspace root selected when the search started', async () => {
+  const { ctx, fiber } = await registry()
+  try {
+    const events = [
+      event(0, 'workspace-root/change', { cwd: '/selected' }),
+      call(1, 'g', 'glob', { pattern: '*.md' }),
+      event(2, 'workspace-root/change', { cwd: '/next' }),
+      result(3, 'g', { paths: ['selected.md'] }),
+    ]
+    expect(restore(ctx, events).searches[0]?.files).toEqual(['/selected/selected.md'])
+  } finally { await fiber.dispose() }
+})
