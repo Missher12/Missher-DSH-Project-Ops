@@ -153,7 +153,7 @@ test('the required services stay the only hard activation requirements', () => {
   // The archive check asserts this too; here it is pinned in source so a later
   // edit cannot quietly turn an optional service into a hard activation lock.
   expect(ProjectOps.inject).toEqual(['slots', 'locale'])
-  expect(ProjectOps.OPTIONAL_SERVICES).toEqual(['remote.workspaceFiles', 'sidebarRight', 'remote.session', 'sessions'])
+  expect(ProjectOps.OPTIONAL_SERVICES).toEqual(['remote.workspaceFiles', 'sidebarRight', 'remote.session', 'sessions', 'remote.desktopFiles'])
 })
 
 test('reads the viewed session file projection and checks the file before native preview', async () => {
@@ -273,4 +273,84 @@ test('task selection keeps the last 100 valid directory names, in reverse order'
     const result = await fixture.entry()!.inject('session').list(new AbortController().signal)
     expect(result).toMatchObject({ tasks: rows.slice(1).reverse().map(row => ({ id: row.name })), truncated: true })
   } finally { await fixture.fiber.dispose() }
+})
+
+test.each([
+  ['/work/项目 A', '/work/项目 A'],
+  ['C:\\项目 A\\', 'C:/项目 A'],
+  ['\\\\share\\docs', '//share/docs'],
+  ['/', ''],
+])('0.4 uses the viewed local session root, absolute locations and native preview at %s', async (cwd, base) => {
+  const dir = '2026-12-28-example-0123456789abcdef'
+  const reads: unknown[] = []
+  const opened: string[] = []
+  const fixture = await clientFixture({
+    sessions: { binding: (id: string) => id === 'viewed' ? { session: {
+      workingDirectory: () => cwd, executionWorkingDirectory: () => '/wrong-host',
+    } } : undefined },
+    'remote.workspaceFiles': {
+      list: async (_id: string, location: unknown) => {
+        reads.push(location)
+        const entries = reads.length === 1 ? [{ type: 'directory', name: dir }] : [{ type: 'file', name: 'PLAN.md' }]
+        return { ok: true, value: { entries, truncated: false } }
+      },
+      readBytes: async (_id: string, location: unknown) => {
+        reads.push(location)
+        return { ok: true, value: { data: new Uint8Array(), eof: true } }
+      },
+      stat: async (_id: string, location: unknown) => { reads.push(location); return { ok: true } },
+    },
+    sidebarRight: { openResource: (addr: string) => opened.push(decodeURIComponent(addr)) },
+  })
+  const face = fixture.entry()!.inject('viewed')
+  const signal = new AbortController().signal
+  await face.list(signal)
+  face.open(dir, 'PLAN.md')
+  await face.openFile('表格.xlsx', signal)
+  const root = `${base}/docs/tasks`
+  expect(reads).toEqual([root, `${root}/${dir}`, `${root}/${dir}/PLAN.md`, `${base}/表格.xlsx`].map(path => ({ path })))
+  expect(opened[0]).toContain(`${root}/${dir}/PLAN.md`)
+  expect(opened[1]).toContain(`${base}/表格.xlsx`)
+})
+
+test('0.4 unknown local root refuses relative reads and never guesses another workspace', async () => {
+  const fixture = await clientFixture({
+    sessions: { binding: () => ({ session: { workingDirectory: () => undefined } }) },
+    'remote.workspaceFiles': filesFace(),
+  })
+  await expect(fixture.entry()!.inject('s').list(new AbortController().signal)).rejects.toThrow(/directory/i)
+})
+
+test.each([true, false])('desktopFiles reveal respects workspace checks, cancellation and one native request (modern %s)', async modern => {
+  const calls: unknown[] = []
+  const fixture = await clientFixture({
+    sessions: { binding: () => ({ session: modern ? { workingDirectory: () => '/work' } : {} }) },
+    'remote.desktopFiles': { open: async (arg: unknown) => { calls.push(arg); return { ok: true } } },
+    'remote.workspaceFiles': { stat: async (_id: string, path: unknown) => {
+      calls.push(path)
+      return calls.length === 1 ? { ok: true } : { ok: false, error: { code: 'FS_PERMISSION_DENIED', message: 'Denied' } }
+    } },
+  })
+  const face = fixture.entry()!.inject('s')
+  const signal = new AbortController().signal
+  await face.revealFile('/work/report.docx', signal)
+  await expect(face.revealFile('/work/private.docx', signal)).rejects.toMatchObject({ outcome: 'denied' })
+  await expect(face.revealFile('/work/report.docx', AbortSignal.abort())).rejects.toThrow()
+  const probe = (path: string) => modern ? { path } : path
+  expect(calls).toEqual([probe('/work/report.docx'), { action: 'reveal', path: '/work/report.docx' }, probe('/work/private.docx')])
+})
+
+test('desktop reveal cannot bypass a missing stat, use host-relative paths or retry a denied action', async () => {
+  let count = 0
+  const services = {
+    'remote.desktopFiles': { open: async () => { count++; return { ok: false, error: { code: 'FS_PERMISSION_DENIED' } } } },
+    'remote.session': { openWorkspacePath: async () => { count++; return { ok: true } } },
+  }
+  const signal = new AbortController().signal
+  const withoutStat = (await clientFixture(services)).entry()!.inject('s')
+  await expect(withoutStat.revealFile('/work/a.pdf', signal)).rejects.toMatchObject({ outcome: 'unsupported' })
+  const face = (await clientFixture({ ...services, 'remote.workspaceFiles': { stat: async () => ({ ok: true }) } })).entry()!.inject('s')
+  await expect(face.revealFile('a.pdf', signal)).rejects.toMatchObject({ outcome: 'unsupported' })
+  await expect(face.revealFile('/work/a.pdf', signal)).rejects.toMatchObject({ outcome: 'denied' })
+  expect(count).toBe(1)
 })

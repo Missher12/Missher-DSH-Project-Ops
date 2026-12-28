@@ -76,9 +76,9 @@ const { semver, version: semverVersion, hostRoot, anchor, source: semverSource }
  * Versions each peer range must admit, and must reject. The included set is
  * exactly the real Host anchors: community rc.2 (`0.2.0-rc.2`), community
  * alpha.2 (`0.2.1-alpha.2`) and official npm alpha.5 (`0.2.1-alpha.5`, Cordis
- * `4.0.5`), plus the tested 0.2.2-rc.5, 0.3.0-rc.1, 0.3.0-rc.2, 0.3.0-rc.3 and 0.3.0-rc.4 releases.
+ * `4.0.5`), plus the tested 0.2.2-rc.5, 0.3.0-rc.1, 0.3.0-rc.2, 0.3.0-rc.3, 0.3.0-rc.4 and 0.4.0-rc.1 releases.
  */
-const HOST_ANCHORS = ['0.2.0-rc.2', '0.2.1-alpha.2', '0.2.1-alpha.5', '0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4']
+const HOST_ANCHORS = ['0.2.0-rc.2', '0.2.1-alpha.2', '0.2.1-alpha.5', '0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.4.0-rc.1']
 const EXPECTATIONS = {
   '@deepseek-ai/dsh-fs': { include: [...HOST_ANCHORS, '0.2.1', '0.2.5'], exclude: ['0.2.0-rc.1', '0.2.1-alpha.1', '0.3.0-alpha.1', '0.3.0', '0.1.9', '1.0.0'] },
   '@deepseek-ai/dsh-tools': { include: HOST_ANCHORS, exclude: ['0.3.0', '1.0.0'] },
@@ -97,7 +97,10 @@ for (const [name, expectation] of Object.entries(EXPECTATIONS)) {
   const range = manifest.peerDependencies[name]
   assert.equal(typeof range, 'string', `missing peer range for ${name}`)
   const included = expectation.include.map(v => [v, semver.satisfies(v, range, { includePrerelease: false })])
-  const excluded = expectation.exclude.map(v => [v, semver.satisfies(v, range, { includePrerelease: false })])
+  const rejected = name.startsWith('@deepseek-ai/dsh-')
+    ? [...expectation.exclude, '0.4.0-alpha.1', '0.4.0-rc.2', '0.4.0', '0.4.1']
+    : expectation.exclude
+  const excluded = rejected.map(v => [v, semver.satisfies(v, range, { includePrerelease: false })])
   for (const [v, ok] of included) if (!ok) failures.push(`${name} ${range} must include ${v}`)
   for (const [v, ok] of excluded) if (ok) failures.push(`${name} ${range} must exclude ${v}`)
   rows.push({ name, range, included, excluded })

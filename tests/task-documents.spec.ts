@@ -198,3 +198,26 @@ test('one-based check references bind to exact criteria and cannot silently rema
     { criterion: '导入', status: 'reported-pass', evidence: '表格已导入' },
   ])
 })
+
+test('cancellation during a document list must propagate even on the last item', async () => {
+  const f = await fixture()
+  await f.store.begin('interrupted', plan, f.exec)
+  const controller = new AbortController()
+  const reason = new Error('Host cancelled this tool')
+  f.store.get = async () => {
+    controller.abort(reason)
+    throw reason
+  }
+  await expect(f.store.list({ ...f.exec, signal: controller.signal })).rejects.toBe(reason)
+})
+
+test('a cancelled document list never starts another filesystem request', async () => {
+  const f = await fixture()
+  const controller = new AbortController()
+  const reason = new Error('Host already cancelled')
+  controller.abort(reason)
+  let requests = 0
+  f.ctx.fs.lstat = async () => { requests++; throw new Error('unexpected read') }
+  await expect(f.store.list({ ...f.exec, signal: controller.signal })).rejects.toBe(reason)
+  expect(requests).toBe(0)
+})

@@ -12,7 +12,7 @@ import { sessionFileAddress } from '@deepseek-ai/dsh-util-workspace-path'
 import { FileError, classifyHostFileFailure } from './file-errors.ts'
 import { documentStatus } from './document-status.ts'
 import { en, NS, zh, type ProjectOpsKey } from './locales.ts'
-import { revealFileLocation, type RevealRemotes } from './reveal.ts'
+import { RevealError, revealFileLocation, type RevealRemotes } from './reveal.ts'
 import { ProjectOpsAction, type Face } from './ProjectOpsAction.tsx'
 import { installStyles } from './styles.ts'
 import type { TaskLink, TaskListResult } from './task-view.ts'
@@ -46,7 +46,7 @@ export type { TaskLink, TaskListResult } from './task-view.ts'
 export const inject = ['slots', 'locale']
 
 /** Optional native services, named exactly as the kernel names them. */
-export const OPTIONAL_SERVICES = ['remote.workspaceFiles', 'sidebarRight', 'remote.session', 'sessions'] as const
+export const OPTIONAL_SERVICES = ['remote.workspaceFiles', 'sidebarRight', 'remote.session', 'sessions', 'remote.desktopFiles'] as const
 export type OptionalService = typeof OPTIONAL_SERVICES[number]
 
 /** Whether a live service actually exposes every method this panel calls. */
@@ -81,6 +81,32 @@ export function optionalServices(ctx: Context) {
   }
 }
 
+// 0.4 introduced session.workingDirectory() alongside scoped file locations.
+// Keep the local session root separate from any remote execution host. Never
+// retry a denied request with another address family or a different host.
+type FileLocation = string | { path: string }
+type FileRemote = Context['remote']['workspaceFiles']
+type WorkspaceFiles = {
+  [K in 'list' | 'readBytes' | 'stat']: FileRemote[K] extends (id: infer I, path: infer _P, ...args: infer A) => infer R
+    ? (id: I, location: FileLocation, ...args: A) => R : never
+}
+const absolute = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/u
+function workspacePaths(optional: ReturnType<typeof optionalServices>, id: SessionId) {
+  const sessions = optional.get('sessions') as { binding?: (id: SessionId) => {
+    session: { workingDirectory?: () => string | undefined }
+  } | undefined } | undefined
+  const session = sessions?.binding?.(id)?.session
+  const scoped = typeof session?.workingDirectory === 'function'
+  const cwd = session?.workingDirectory?.()
+  function resolve(path: string): string {
+    if (!scoped || absolute.test(path)) return path
+    if (!cwd || !absolute.test(cwd)) throw new Error('Local session directory unavailable')
+    if (path.split(/[\\/]/u).includes('..')) throw new Error('Invalid relative workspace path')
+    return `${cwd.replaceAll('\\', '/').replace(/\/+$/u, '')}/${path}`
+  }
+  return { resolve, location: (path: string): FileLocation => scoped ? { path: resolve(path) } : path }
+}
+
 /** One bounded read at a time, four requests in flight at most. */
 const READ_CONCURRENCY = 4
 
@@ -98,9 +124,9 @@ export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }))
   installStyles(ctx)
   const optional = optionalServices(ctx)
-  const workspaceFiles = (): Context['remote']['workspaceFiles'] | undefined => {
+  const workspaceFiles = (): WorkspaceFiles | undefined => {
     const service = optional.get('remote.workspaceFiles')
-    return hasMethods(service, ['list', 'readBytes']) ? service as Context['remote']['workspaceFiles'] : undefined
+    return hasMethods(service, ['list', 'readBytes']) ? service as WorkspaceFiles : undefined
   }
   const preview = (): Context['sidebarRight'] | undefined => {
     const service = optional.get('sidebarRight')
@@ -141,11 +167,13 @@ export function apply(ctx: Context): void {
         return () => { for (const off of subscriptions) off() }
       },
       async openFile(path, signal) {
+        signal.throwIfAborted()
         const sidebar = preview()
         if (!sidebar) throw new Error('Native file preview unavailable')
-        const files = optional.get('remote.workspaceFiles') as Context['remote']['workspaceFiles'] | undefined
+        const files = optional.get('remote.workspaceFiles') as WorkspaceFiles | undefined
         if (typeof files?.stat !== 'function') throw new Error('File availability check unavailable')
-        const response = await files.stat(sessionId, path, signal)
+        const paths = workspacePaths(optional, sessionId)
+        const response = await files.stat(sessionId, paths.location(path), signal)
         if (!response.ok) {
           // Missing and permission refusals get their own sentence; every other
           // failure (capability, malformed path, I/O) keeps its Host detail.
@@ -155,23 +183,32 @@ export function apply(ctx: Context): void {
             : new FileError(failure, response.error.message)
         }
         signal.throwIfAborted()
-        sidebar.openResource(sessionFileAddress(sessionId, path))
+        sidebar.openResource(sessionFileAddress(sessionId, paths.resolve(path)))
       },
       async revealFile(path, signal) {
-        const session = optional.get('remote.session') as RevealRemotes['session'] | undefined
-        const files = optional.get('remote.workspaceFiles') as RevealRemotes['files'] | undefined
-        // exactOptionalPropertyTypes: absent services are omitted, never set to undefined.
+        signal.throwIfAborted()
+        const session = optional.get('remote.session') as RevealRemotes['session']
+        const desktop = optional.get('remote.desktopFiles') as RevealRemotes['desktop']
+        const files = optional.get('remote.workspaceFiles') as WorkspaceFiles | undefined
+        const paths = workspacePaths(optional, sessionId)
         const remotes: RevealRemotes = {
-          ...(session === undefined ? {} : { session }),
-          ...(files === undefined ? {} : { files }),
+          ...(session && { session }),
+          ...(desktop && { desktop }),
+          ...(typeof files?.stat === 'function' && { files: {
+            stat: (id, name, abort) => files.stat(id, paths.location(name), abort),
+          } }),
         }
-        await revealFileLocation(remotes, sessionId, path, signal)
+        const target = paths.resolve(path)
+        // desktopFiles.open resolves relative paths against the host process, not this session.
+        if (typeof desktop?.open === 'function' && !absolute.test(target)) throw new RevealError('unsupported', 'Absolute file path required')
+        await revealFileLocation(remotes, sessionId, target, signal)
       },
       async list(signal): Promise<TaskListResult> {
         const files = workspaceFiles()
         if (files === undefined) throw new Error('the workspace-files remote (remote.workspaceFiles.list/readBytes) is unavailable on this Host')
         signal.throwIfAborted()
-        const root = await files.list(sessionId, 'docs/tasks', signal)
+        const { location } = workspacePaths(optional, sessionId)
+        const root = await files.list(sessionId, location('docs/tasks'), signal)
         signal.throwIfAborted()
         if (!root.ok) {
           if (root.error.code === 'workspace-file/not-found') return { tasks: [], truncated: false }
@@ -198,14 +235,14 @@ export function apply(ctx: Context): void {
             let plan = false
             let ready = false
             try {
-              const children = await files.list(sessionId, path, signal)
+              const children = await files.list(sessionId, location(path), signal)
               signal.throwIfAborted()
               if (!children.ok) throw new Error(children.error.message)
               plan = children.value.entries.some(row => row.type === 'file' && row.name === 'PLAN.md')
               ready = children.value.entries.some(row => row.type === 'file' && row.name === 'READY.md')
               const read = async (file: string, exists: boolean) => {
                 if (!exists) return undefined
-                const response = await files.readBytes(sessionId, `${path}/${file}`, { range: { offset: 0, length: 128 * 1024 } }, signal)
+                const response = await files.readBytes(sessionId, location(`${path}/${file}`), { range: { offset: 0, length: 128 * 1024 } }, signal)
                 signal.throwIfAborted()
                 if (!response.ok || !response.value.eof) throw new Error('Document unavailable or too large')
                 return new TextDecoder('utf-8', { fatal: true }).decode(response.value.data)
@@ -226,7 +263,8 @@ export function apply(ctx: Context): void {
       open: (task, file) => {
         // The panel disables both actions when the preview is absent; this guard
         // keeps the no-op explicit instead of throwing out of a click handler.
-        preview()?.openResource(sessionFileAddress(sessionId, `docs/tasks/${task}/${file}`))
+        if (!TASK_DIRECTORY.test(task)) return
+        preview()?.openResource(sessionFileAddress(sessionId, workspacePaths(optional, sessionId).resolve(`docs/tasks/${task}/${file}`)))
       },
     }),
   }, ProjectOpsAction)))

@@ -59,9 +59,14 @@ export class DocumentStore {
     this.ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec)
   }
   async list(exec: ToolRunContext) {
+    // Cancellation applies to the entire tool call, even on the last document.
+    exec.signal.throwIfAborted()
     const root = await this.target('docs/tasks', exec)
-    if (await this.ctx.fs.stat(root, exec.signal) === undefined) return []
+    const info = await this.ctx.fs.stat(root, exec.signal)
+    exec.signal.throwIfAborted()
+    if (info === undefined) return []
     const rows = await this.ctx.fs.listDir(root, exec.signal)
+    exec.signal.throwIfAborted()
     if (rows.length > 1000) throw new Error('Task directory exceeds 1000 entries')
     const tasks = []
     for (const row of rows) {
@@ -69,7 +74,11 @@ export class DocumentStore {
       try {
         const task = await this.get(row.name, exec)
         if (task.record.sessionId === this.owner(exec).sessionId) tasks.push(this.summary(task.record, task.readyValid))
-      } catch (error) { tasks.push({ taskId: row.name, status: 'unavailable', error: error instanceof Error ? error.message : String(error) }) }
+      } catch (error) {
+        exec.signal.throwIfAborted()
+        tasks.push({ taskId: row.name, status: 'unavailable', error: error instanceof Error ? error.message : String(error) })
+      }
+      exec.signal.throwIfAborted()
     }
     return tasks
   }

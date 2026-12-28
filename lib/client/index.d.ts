@@ -123,7 +123,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
  */
 declare const inject: string[];
 /** Optional native services, named exactly as the kernel names them. */
-declare const OPTIONAL_SERVICES: readonly ["remote.workspaceFiles", "sidebarRight", "remote.session", "sessions"];
+declare const OPTIONAL_SERVICES: readonly ["remote.workspaceFiles", "sidebarRight", "remote.session", "sessions", "remote.desktopFiles"];
 type OptionalService = typeof OPTIONAL_SERVICES[number];
 /**
  * Optional-service accessor of one plugin activation.

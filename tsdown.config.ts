@@ -78,6 +78,8 @@ function platformExternalPlugin(): TsdownPlugin {
     generateBundle(_options, bundle) {
       for (const output of Object.values(bundle)) {
         if (output.type !== 'chunk') continue
+        // External dependency stores can live outside the checkout. Keep their local paths out of the archive.
+        output.code = output.code.replace(/^(\s*\/\/#region )[^\r\n]*[\\/]node_modules[\\/](@deepseek-ai[\\/]dsh-util-workspace-path[\\/][^\r\n]+)$/gmu, '$1$2')
         for (const specifier of output.imports) {
           if (!PLATFORM_EXTERNALS.includes(specifier)) {
             throw new Error(

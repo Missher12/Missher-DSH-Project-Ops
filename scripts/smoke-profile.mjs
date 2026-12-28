@@ -24,7 +24,7 @@ assert(existsSync(nodeBinary), 'selected Node executable is missing')
 if (overlay) assert(existsSync(overlay), 'selected composition patch is missing')
 // CI uploads this directory only: allowlisted fields, capped strings, scrubbed
 // credentials and local paths. The full local evidence stays in evidenceRoot.
-const ciEvidence = join(root, '.artifacts/ci-diagnostics')
+const ciEvidence = process.env.PROJECT_OPS_CI_EVIDENCE || join(root, '.artifacts/ci-diagnostics')
 const evidenceRoot = join(root, '.artifacts/official-compat')
 mkdirSync(evidenceRoot, { recursive: true })
 const directory = mkdtempSync(join(evidenceRoot, 'profile-'))
@@ -34,7 +34,7 @@ const workspace = join(directory, 'project')
 const pack = join(directory, 'pack')
 for (const path of [home, dshHome, workspace, pack]) mkdirSync(path, { recursive: true })
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|^DSH_|^DEEPSEEK_/i.test(name)))
-Object.assign(env, { HOME: home, DSH_HOME: dshHome, DSH_TELEMETRY_DISABLED: '1', DSH_PERMISSION_MODE: 'workspace-write' })
+Object.assign(env, { HOME: home, DSH_HOME: dshHome, DSH_AGENTS_HOME: join(home, 'agents'), DSH_TELEMETRY_DISABLED: '1', DSH_PERMISSION_MODE: 'workspace-write' })
 const liveHome = join(homedir(), '.dsh')
 const sentinel = () => existsSync(liveHome) ? createHash('sha256').update(JSON.stringify(readdirSync(liveHome).sort())).digest('hex') : 'absent'
 const before = sentinel()
@@ -92,6 +92,9 @@ try {
   dsh(['plugin', '--profile', profile, 'add', archive])
   const installed = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
   assert(installed.dsh.profile.bundles.includes(inspectedIdentity.name))
+  const loadedManifest = JSON.parse(readFileSync(join(profileDir, 'node_modules', inspectedIdentity.name, 'package.json'), 'utf8'))
+  assert.equal(loadedManifest.version, inspectedIdentity.version)
+  assert.equal(loadedManifest.name, inspectedIdentity.name)
   const app = join(workspace, 'packages/app')
   mkdirSync(app, { recursive: true })
   writeFileSync(join(workspace, 'package.json'), JSON.stringify({ private: true, packageManager: 'npm@10', workspaces: ['packages/*'] }))
@@ -124,6 +127,12 @@ try {
   assert.equal(actual.passed, true)
   assert.deepEqual(actual.modelProjection, JSON.parse(readFileSync(join(root, 'tests/fixtures/official-profile.expected.json'), 'utf8')))
   // The removal names the package the archive manifest declares, not a constant.
+  const tasks = join(workspace, 'docs/tasks')
+  const documentHashes = () => Object.fromEntries(readdirSync(tasks, { recursive: true })
+    .filter(path => /(?:PLAN|READY)\.md$/u.test(path)).sort()
+    .map(path => [path, createHash('sha256').update(readFileSync(join(tasks, path))).digest('hex')]))
+  const originalDocuments = documentHashes()
+  assert(Object.keys(originalDocuments).length >= 2)
   setPhase('remove-plugin')
   dsh(['plugin', '--profile', profile, 'remove', inspected.manifest.name])
   configure(true)
@@ -132,6 +141,7 @@ try {
   dsh(probe)
   const removed = JSON.parse(readFileSync(join(directory, 'removed.json'), 'utf8'))
   assert.equal(removed.passed, true)
+  assert.deepEqual(documentHashes(), originalDocuments, 'uninstall must preserve project documents')
   assert.equal(sentinel(), before)
   const referenceSha = process.env.PROJECT_OPS_HOST_REFERENCE_SHA ?? null
   const report = { passed: true, hostVersion: dshManifest.version,
@@ -151,7 +161,7 @@ try {
     lockfileSha256: createHash('sha256').update(readFileSync(join(root, 'pnpm-lock.yaml'))).digest('hex'),
     archive, archiveSha256, archiveBytes: inspected.bytes,
     pluginVersion: inspected.manifest.version, driverNode: process.version, ...actual.runtime,
-    installed: actual, removed, liveHomeSentinelUnchanged: true,
+    installed: actual, removed, installedVersion: loadedManifest.version, documentsPreserved: true, liveHomeSentinelUnchanged: true,
     limitations: ['No live model API or Desktop UI', 'OS/architecture results apply only to this run', 'Headless-derived host smoke does not replace final Electron/platform acceptance'] }
   writeFileSync(join(directory, 'report.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' })
   mkdirSync(ciEvidence, { recursive: true })

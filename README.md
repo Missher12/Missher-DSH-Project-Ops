@@ -2,9 +2,9 @@
 
 **1.1.7** · On an Intel Mac, offline reads of the 100 most recent long documents in a directory of 1,000 plans took 20.95 ms, down 89.1% from 192.45 ms in 1.1.6. Module import time rose 0.5%.
 
-**已支持 DSH（0.3.0-rc.4）** · [中文说明](README.zh.md)
+**已支持 DSH（0.4.0-rc.1、0.3.0-rc.4）** · [中文说明](README.zh.md)
 
-**Project Ops 1.1.7 supports DSH 0.3.0-rc.4**, a DSH prerelease.
+**Project Ops 1.1.8 supports DSH 0.4.0-rc.1 and 0.3.0-rc.4**.
 
 ![Project Ops · 项目工作区（品牌插画）](docs/images/cover-v2.png)
 
@@ -17,8 +17,8 @@ Project Ops is the `@missher/dsh-project-ops` plugin for DeepSeek Harness. It pu
 - **Project Ops 1.1.6** shows a folder icon beside Project Files in wide headers. Only the icon remains in narrow headers. Category buttons wrap, and the count follows your selection.
 - Browse long lists by page and filter lists of more than 12 items by keyword. The panel now groups files in one pass. Small batches of distinct deliveries avoid copying long histories into WebAssembly.
 - The Rust/WASM core checks directory entries with fewer allocations. File I/O still goes through DSH. Tests on Intel macOS used isolated hosts and a scripted model for rc.4 chat and preview checks. Windows desktops, Apple Silicon and live models remain unverified.
-- One package supports DeepSeek Harness `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`. The plugin discovers tools in the current session and keeps native permission checks in place.
-- [Download 1.1.7 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.7) · [Compatibility](docs/COMPATIBILITY.md)
+- One package supports DeepSeek Harness `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3`, `0.3.0-rc.4` and `0.4.0-rc.1`. The plugin discovers tools in the current session and keeps native permission checks in place.
+- [Download 1.1.8 and SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.8) · [Compatibility](docs/COMPATIBILITY.md)
 
 ## What you get
 

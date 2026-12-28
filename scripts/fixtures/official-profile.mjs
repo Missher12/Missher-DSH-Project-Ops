@@ -1,6 +1,6 @@
 // Test-only consumer loaded by the official dsh Profile; never shipped in the plugin archive.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync, symlinkSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -777,6 +777,27 @@ async function probe(ctx, config, signal, evidence) {
     assert(configStale.reasonCodes.includes('execution-evidence-stale'))
     checks.push('config-snapshot-invalidates-a-fresh-receipt')
 
+    // Exercise the same public document tools as the Agent. Place the junction
+    // outside the workspace but inside this test's temporary profile.
+    const read = 'missher_project_ops_document_read'
+    assert.equal((await call(read, { taskId: development.taskId })).readyValid, true)
+    assert.equal((await result(read, { taskId: development.taskId }, stranger)).isError, true)
+    assert.equal((await result(read, { taskId: '../outside' })).isError, true)
+    checks.push('owner-read-back', 'foreign-document-read-denied', 'invalid-task-id-denied')
+    const id = '2026-12-28-linked-0123456789abcdef'
+    const outside = join(config.workspace, '..', 'outside')
+    mkdirSync(outside)
+    const marker = join(outside, 'PLAN.md')
+    writeFileSync(marker, 'private marker for isolation test')
+    symlinkSync(outside, join(config.workspace, 'docs/tasks', id), process.platform === 'win32' ? 'junction' : 'dir')
+    const linked = await result(read, { taskId: id })
+    assert.equal(linked.isError, true)
+    assert(!JSON.stringify(linked.content).includes('private marker for isolation test'))
+    assert.equal((await result('missher_project_ops_document_write', {
+      action: 'update', taskId: id, expectedRevision: 1, data: { progress: 'forbidden' },
+    })).isError, true)
+    assert.equal(readFileSync(marker, 'utf8'), 'private marker for isolation test')
+    checks.push('linked-directory-read-denied', 'linked-directory-write-denied')
     probeReport = { passed: true, phase: 'installed', tools: names, guidance: true, checks,
       runtime: { node: process.version, platform: process.platform, arch: process.arch },
       timeout: { requestedMode: timeoutRequest.mode, kind: timeoutResult.kind, receiptOutcome: timed.receipt.outcome },

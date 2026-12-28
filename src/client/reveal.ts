@@ -2,7 +2,7 @@
  * "Open location" for one delivered file.
  *
  * The Host exposes its native file-manager handoff as the
- * `session/openWorkspacePath` Remote with `action: "reveal"` (macOS: `open -R`,
+ * `desktopFiles/open` Remote (legacy `session/openWorkspacePath`) with `action: "reveal"` (macOS: `open -R`,
  * which selects the file in Finder). This module keeps that call, and the
  * classification of its refusals, outside the render tree: the panel only maps
  * one short outcome to a dictionary sentence. A missing file and a permission
@@ -23,14 +23,15 @@ export class RevealError extends Error {
   }
 }
 
+type Reveal = (request: { path: string, action: 'reveal' }, signal: AbortSignal) => Promise<{
+  ok: boolean
+  error?: { code?: string, message?: string }
+}>
+
 /** The optional client remotes the reveal path uses, as far as it needs them. */
 export interface RevealRemotes {
-  session?: {
-    openWorkspacePath?: (request: { path: string, action?: 'reveal' }, signal: AbortSignal) => Promise<{
-      ok: boolean
-      error?: { code?: string, message?: string }
-    }>
-  }
+  desktop?: { open?: Reveal }
+  session?: { openWorkspacePath?: Reveal }
   files?: {
     stat?: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<{
       ok: boolean
@@ -50,7 +51,11 @@ export interface RevealRemotes {
  * @param signal - caller lifetime; abort cancels the probe and the native opener.
  */
 export async function revealFileLocation(remotes: RevealRemotes, sessionId: SessionId, path: string, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted()
   const stat = remotes.files?.stat
+  if (typeof remotes.desktop?.open === 'function' && typeof stat !== 'function') {
+    throw new RevealError('unsupported', 'Workspace check unavailable')
+  }
   if (typeof stat === 'function') {
     const probe = await stat(sessionId, path, signal)
     if (!probe.ok) {
@@ -59,11 +64,13 @@ export async function revealFileLocation(remotes: RevealRemotes, sessionId: Sess
     }
     signal.throwIfAborted()
   }
-  const open = remotes.session?.openWorkspacePath
-  if (typeof open !== 'function') throw new RevealError('unsupported', 'session.openWorkspacePath is unavailable')
+  const open = typeof remotes.desktop?.open === 'function'
+    ? remotes.desktop.open.bind(remotes.desktop)
+    : remotes.session?.openWorkspacePath?.bind(remotes.session)
+  if (typeof open !== 'function') throw new RevealError('unsupported', 'File reveal unavailable')
   const response = await open({ path, action: 'reveal' }, signal)
   if (!response.ok) {
     const failure = response.error ?? {}
-    throw new RevealError(classifyHostFileFailure(failure) ?? 'failed', failure.message ?? 'openWorkspacePath failed')
+    throw new RevealError(classifyHostFileFailure(failure) ?? 'failed', failure.message ?? 'File reveal failed')
   }
 }
