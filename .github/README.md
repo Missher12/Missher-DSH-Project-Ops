@@ -4,15 +4,15 @@
 
 <p>1.1.7 实测 · 与 v1.1.6 对照，在 1,000 个方案目录中离线读取最近 100 份长文档，从 192.45 毫秒变为 20.95 毫秒，耗时减少 89.1%。 测试平台为 Intel Mac。</p>
 
-<p><strong>已支持 DSH（0.4.0-rc.1、0.3.0-rc.4）</strong></p>
-<p>Project Ops 1.1.8 为插件正式版。DSH 0.4.0-rc.1 是宿主预发布版。</p>
+<p><strong>支持 DSH 0.4.0-rc.2 和 0.4.1-alpha.1 的标准 Web 会话</strong></p>
+<p>项目文件 1.1.9 继续兼容 DSH 0.4.0-rc.1 和 0.3.0-rc.4。</p>
 
 <p><img src="../docs/images/cover-v2.png" alt="Project Ops · 项目工作区（品牌插画）" width="100%"></p>
 
 <p>在会话旁查看项目方案、交付文件与搜索记录。</p>
 
 <p>
-  <a href="https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.8"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.1.8-4D6BFE?style=flat-square" alt="版本: 1.1.8"></a>
+  <a href="https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.9"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.1.9-4D6BFE?style=flat-square" alt="版本: 1.1.9"></a>
   <a href="https://github.com/Missher12/Missher-DSH-Project-Ops"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-%E4%B8%AD%E6%96%87-4D6BFE?style=flat-square" alt="文档: 中文"></a>
   <a href="https://github.com/Missher12/Missher-DSH-Project-Ops/blob/main/LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MIT-6B7280?style=flat-square" alt="许可: MIT"></a>
 </p>
@@ -24,11 +24,11 @@
 ---
 
 <!-- current-source -->
-**[下载 Project Ops 1.1.8](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.8/missher-dsh-project-ops-1.1.8.tgz)** · [SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.8/SHA256SUMS) · [更新说明](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.8)
+**[下载 Project Ops 1.1.9](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.9/missher-dsh-project-ops-1.1.9.tgz)** · [SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/download/v1.1.9/SHA256SUMS) · [更新说明](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.9)
 
-**1.1.7 更新**　宽栏显示文件夹图标和「项目文件」，弹出面板使用同一标题。窄栏仅显示图标。保留文件预览、任务入口和历史筛选。
+**1.1.9 更新**　修复 DSH 0.4.1-alpha.1 创建或更新方案与交付记录时的写入错误。遇到只读工作区或文件已被他人修改时，插件会停止写入。
 
-在 Intel Mac 的隔离宿主中验证了安装与调用。rc.4 Web 聊天和预览使用本地脚本模型。Windows 桌面、Apple Silicon 和在线模型待验证。
+在 Intel Mac 隔离环境中，使用本地脚本模型验证了两个新版的标准 Web 会话。alpha.1 默认无界面模式只提供 `run_code`，插件能读写方案、规划任务，但无法直接执行项目脚本。详见[兼容性说明](../docs/COMPATIBILITY.md)。
 <!-- /current-source -->
 
 ## 功能一览
@@ -42,9 +42,9 @@
 
 ## 快速开始
 
-1. 从 [1.1.8 发布页](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.8) 下载安装包和 `SHA256SUMS`，核对摘要。
+1. 从 [1.1.9 发布页](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.9) 下载安装包和 `SHA256SUMS`，核对摘要。
 2. 在 DSH **插件 → 添加插件** 中选择下载的 `.tgz` 文件。已有用户可更新原实例。若提示重启，请先保存工作，再重启 DSH。
-3. 点击会话顶部的 **Project**。空间不足时，入口会变成三横线图标。选择分类后，标题显示该分类的数量。
+3. 点击会话顶部的 **项目文件**。空间不足时只显示文件夹图标。选择分类后，标题显示该分类的数量。
 4. 点「查看全部」或「查看结果」翻页。超过 12 项时可输入关键词筛选。按 `Esc` 逐层返回。
 
 <!-- visual-guide -->

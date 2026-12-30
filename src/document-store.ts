@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import * as hostFs from '@deepseek-ai/dsh-fs'
 import type { FsTarget, FsVersion, FsWriteIntent } from '@deepseek-ai/dsh-fs'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
@@ -55,7 +56,10 @@ export class DocumentStore {
     if (policyIntent !== undefined && JSON.stringify(policyIntent) !== JSON.stringify(expected)) throw new Error('Host file observation conflicts with document revision')
     const policy = this.ctx.get('sandboxPolicy')
     if (this.ctx.fs.sandboxMode !== undefined && policy === undefined) throw new Error('Confining filesystem requires Host sandboxPolicy')
-    const outcome = await this.ctx.fs.writeText(target, content, expected, exec.signal, policy?.resolve({ session: exec.agent!.session }))
+    // DSH 0.4.1 introduced isFsCreateMode and requires a guarded options object.
+    // Choose before writing. Retrying with another shape could drop the version guard.
+    const request = 'isFsCreateMode' in hostFs ? { createMode: 0o644, expected } : expected
+    const outcome = await this.ctx.fs.writeText(target, content, request as Parameters<typeof this.ctx.fs.writeText>[2], exec.signal, policy?.resolve({ session: exec.agent!.session }))
     this.ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec)
   }
   async list(exec: ToolRunContext) {

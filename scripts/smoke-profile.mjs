@@ -110,6 +110,11 @@ try {
     const rows = [
       // The rc.5 sandbox policy needs headlessStartup even with no model runner.
       { id: 'headless-runner', disabled: true },
+      // alpha.1 headless defaults to run_code. This probe exercises direct native calls.
+      ...dshManifest.version === '0.4.1-alpha.1' ? [
+        { id: 'tool-registry-ptc', disabled: true },
+        { id: 'tool-registry-native', disabled: false },
+      ] : [],
       { id: process.platform === 'win32' ? 'pwsh-sandbox' : 'bash-sandbox', config: { timeoutMs: 1500, maxTimeoutMs: 2000, graceMs: 100 } },
       ...removed ? [] : [{ id: 'missher-project-ops', config: { snapshotOutputDirectories: ['packages/app/.output'] } }],
       { insert: [{ id: 'project-ops-profile-probe', name: './project-ops-probe.mjs', config: {

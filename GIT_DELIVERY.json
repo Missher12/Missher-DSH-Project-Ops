@@ -1,16 +1,16 @@
 {
   "package": "@missher/dsh-project-ops",
-  "version": "1.1.8",
-  "archive": "missher-dsh-project-ops-1.1.8.tgz",
-  "date": "2026-12-28",
-  "sha256": "63ec230eb452217c9f778d1279360939dda8482e74b48ab5ddfea4256894a198",
-  "bytes": 1961183,
+  "version": "1.1.9",
+  "archive": "missher-dsh-project-ops-1.1.9.tgz",
+  "date": "2026-12-31",
+  "sha256": "7927188129e0e6f937b9074bcbe52eef61b8bdb0a83ab1a97f7bd9f5e4c2bc52",
+  "bytes": 1962007,
   "runtimeFiles": {
     "lib/agent-guidance-Cp4-k-bC.js": "ff4abea30d3c0fa4c8dff29c04d73a862040356b7acc683a1009173aa7c24778",
     "lib/browser/client.js": "ad23a0c7a90fea0bc821189bfcc63618a3728f210d343c4f54e4df29d8c68eb1",
     "lib/cordis.js": "f49029ef27ed530ccfc5b88293e449cc44f4d8abefdf6571c0b15660012b2bde",
     "lib/client/index.js": "2890437866cbe8286a7d3c896a2cf314c6f55621638c1bc254b51dbb5c6719ed",
-    "lib/index.js": "000d808bbe3952627c9b9d38b3a2aa0703b5bfc1e985cfa3e1d5813faeafaa4e",
+    "lib/index.js": "12097baa34ea89fac675caf7daf97a1321db68254a102cd83ead760448a9a30c",
     "lib/search-history-C2O3jWLn.js": "3d5b05d1e6b5a04017b20de6ccb00003733f85c2f603fee9261285bcfabd64c8",
     "lib/cordis.d.ts": "dd6b3e800055a73a57ecbef5b9d86bb44b983a684817875bc676c08783bf7665",
     "lib/client/index.d.ts": "0059b52aee755f5d19e1818214427c352a39f32646453bd372760bd8b6fca09f",
@@ -18,8 +18,8 @@
     "lib/project-ops.wasm": "7b08633533eb8f439572df49f109d74e02028c7545e9108d63077103954eb845"
   },
   "release": {
-    "tag": "v1.1.8",
+    "tag": "v1.1.9",
     "branch": "main",
-    "url": "https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.8"
+    "url": "https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.9"
   }
 }

@@ -2,7 +2,7 @@
 
 **1.1.7 实测** · 与 v1.1.6 对照，在 1,000 个方案目录中离线读取最近 100 份长文档，从 192.45 毫秒变为 20.95 毫秒，耗时减少 89.1%。 测试平台为 Intel Mac。
 
-**已支持 DSH（0.4.0-rc.1、0.3.0-rc.4）**。这两个宿主版本均为预发布版。
+**项目文件 1.1.9 支持 DSH 0.4.0-rc.2 和 0.4.1-alpha.1 的标准 Web 会话。**
 
 ![Project Ops · 项目工作区（品牌插画）](docs/images/cover-v2.png)
 
@@ -12,11 +12,13 @@ Project Ops 是 DeepSeek Harness 的会话插件 `@missher/dsh-project-ops`。�
 
 ## 当前状态
 
-- **Project Ops 1.1.6** 在宽栏显示文件夹图标和「项目文件」，窄栏只显示文件夹图标。分类按钮随宽度换行，标题显示当前筛选的数量。
+- 1.1.9 修复了 DSH 0.4.1-alpha.1 写入方案和交付记录时的报错。只读工作区会拒绝写入，遇到其他人刚修改的文件也会停止覆盖。
+- 宽栏显示文件夹图标和「项目文件」，窄栏只显示文件夹图标。分类按钮随宽度换行，标题显示当前筛选的数量。
 - 长列表可分页查看。超过 12 项时可输入关键词筛选。文件按扩展名分组时只需遍历一次。少量追加文件时，插件减少了向 Rust/WASM 传递的历史记录。
-- 在 Intel Mac 的隔离宿主中验证了安装与调用。rc.4 Web 聊天和预览使用本地脚本模型。Windows 桌面、Apple Silicon 和在线模型待验证。
-- 同一安装包支持 DeepSeek Harness `0.2.2-rc.5`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4` 和 `0.4.0-rc.1`。插件按宿主提供的接口读取当前会话可用的工具，并沿用宿主的权限检查。
-- [下载 1.1.8 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.8) · [兼容性说明](docs/COMPATIBILITY.md)
+- 在 Intel Mac 的隔离环境中，使用本地脚本模型验证两个新版的标准 Web 会话，覆盖方案读写、自动交付、搜索和预览数据。本轮未验证桌面交互、Windows、Apple Silicon 和在线模型。
+- alpha.1 默认无界面模式只提供 `run_code`，能读写方案和规划任务。需要插件执行项目脚本时，请使用标准 Web 会话。
+- 同一安装包支持 DeepSeek Harness `0.2.2-rc.5`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`、`0.4.0-rc.1`、`0.4.0-rc.2` 和 `0.4.1-alpha.1`。插件按宿主提供的接口读取当前会话可用的工具，并沿用宿主的权限检查。
+- [下载 1.1.9 安装包及 SHA256SUMS](https://github.com/Missher12/Missher-DSH-Project-Ops/releases/tag/v1.1.9) · [兼容性说明](docs/COMPATIBILITY.md)
 
 ## 能做什么
 
